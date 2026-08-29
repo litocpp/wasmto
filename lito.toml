@@ -1,0 +1,42 @@
+[workspace]
+name = "wasm-js"
+members = [
+  "src/metadata",
+  "src/runtime",
+  "src/macro",
+  "src/bindgen",
+  "src/futures",
+  "src/web",
+  "src/webidl",
+]
+default-members = ["src/runtime"]
+
+[workspace.package]
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+authors = ["hypengw <hypengwip@gmail.com>"]
+
+[workspace.dependencies.rstd-std]
+git = "https://github.com/litocpp/rstd.git"
+
+[workspace.dependencies.wasm-js-metadata]
+path = "src/metadata"
+
+[workspace.dependencies.wasm-js-macro]
+path = "src/macro"
+
+[workspace.dependencies.wasm-js-bindgen]
+path = "src/bindgen"
+
+[workspace.dependencies.wasm-js]
+path = "src/runtime"
+
+[workspace.dependencies.wasm-js-futures]
+path = "src/futures"
+
+[workspace.dependencies.wasm-js-web]
+path = "src/web"
+
+[profile.base]
+exceptions = false
+rtti = false

@@ -1,0 +1,18 @@
+[package]
+name = "wasm-js-webidl"
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+standard = "c++23"
+
+[lib]
+name = "wasm-js-webidl-core"
+module = "wasm.js.webidl.core"
+archive = "wasm.js.webidl.core"
+sources = ["src/webidl.cppm"]
+
+[[bin]]
+name = "wasm-js-webidl"
+module = "wasm.js.webidl"
+host-tool = true
+sources = ["src/main.cppm"]

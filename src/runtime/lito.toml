@@ -1,0 +1,22 @@
+[package]
+name = "wasm-js"
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+standard = "c++23"
+
+[lib]
+name = "wasm-js"
+module = "wasm.js"
+archive = "wasm.js"
+
+[dependencies.rstd-std]
+workspace = true
+visibility = "public"
+
+[dependencies.wasm-js-macro]
+workspace = true
+
+[dependencies.wasm-js-bindgen]
+workspace = true
+visibility = "private"

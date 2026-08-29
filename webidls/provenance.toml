@@ -1,0 +1,8 @@
+[source]
+name = "File System Standard"
+url = "https://fs.spec.whatwg.org/"
+retrieved = "2026-08-29"
+
+[selection]
+file = "file-system.webidl"
+scope = "OPFS and File System handle dependency closure"

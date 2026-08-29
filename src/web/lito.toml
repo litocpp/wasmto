@@ -1,0 +1,24 @@
+[package]
+name = "wasm-js-web"
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+standard = "c++23"
+
+[lib]
+name = "wasm-js-web"
+module = "wasm.js.web"
+archive = "wasm.js.web"
+sources = [
+  "src/lib.cppm",
+  "src/generated/filesystem.cppm",
+  "src/generated/webidl.cppm",
+]
+
+[dependencies.rstd-std]
+workspace = true
+visibility = "public"
+
+[dependencies.wasm-js]
+workspace = true
+visibility = "public"
