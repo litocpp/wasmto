@@ -12,11 +12,10 @@ archive = "wasm.js"
 
 [dependencies.rstd-std]
 workspace = true
-visibility = "public"
+pub = true
 
 [dependencies.wasm-js-macro]
 workspace = true
 
 [dependencies.wasm-js-bindgen]
 workspace = true
-visibility = "private"

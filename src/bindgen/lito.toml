@@ -19,4 +19,4 @@ sources = ["src/main.cppm"]
 
 [dependencies.wasm-js-metadata]
 workspace = true
-visibility = "public"
+pub = true

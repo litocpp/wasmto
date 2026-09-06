@@ -10,5 +10,4 @@ module = "wasm.js.macro"
 
 [dependencies.wasm-js-metadata]
 workspace = true
-visibility = "private"
 

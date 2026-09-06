@@ -17,8 +17,8 @@ sources = [
 
 [dependencies.rstd-std]
 workspace = true
-visibility = "public"
+pub = true
 
 [dependencies.wasm-js]
 workspace = true
-visibility = "public"
+pub = true
