@@ -4,9 +4,9 @@ module;
 #include <array>
 #include <string_view>
 
-export module wasm.js.web:webidl;
+export module wasmto.web:webidl;
 
-export namespace wasm_js::web::webidl
+export namespace wasmto::web::webidl
 {
 
 struct Operation {
@@ -64,5 +64,5 @@ inline constexpr auto dedicated_worker_interfaces = std::array {
     std::string_view("FileSystemSyncAccessHandle"),
 };
 
-} // namespace wasm_js::web::webidl
+} // namespace wasmto::web::webidl
 // clang-format on

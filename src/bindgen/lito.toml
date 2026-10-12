@@ -1,22 +1,21 @@
 [package]
-name = "wasm-js-bindgen"
+name = "wasmto-bindgen"
 version.workspace = true
 license.workspace = true
 authors.workspace = true
 standard = "c++23"
 
 [lib]
-name = "wasm-js-bindgen-core"
-module = "wasm.js.bindgen.wasm"
-archive = "wasm.js.bindgen.wasm"
+name = "wasmto-bindgen-core"
+module = "wasmto.bindgen.wasm"
+archive = "wasmto.bindgen.wasm"
 sources = ["src/wasm.cppm"]
 
 [[bin]]
-name = "wasm-js-bindgen"
-module = "wasm.js.bindgen"
+name = "wasmto-bindgen"
+module = "wasmto.bindgen"
 host-tool = true
 sources = ["src/main.cppm"]
 
-[dependencies.wasm-js-metadata]
-workspace = true
-pub = true
+[dependencies]
+wasmto-metadata = { workspace = true, pub = true }

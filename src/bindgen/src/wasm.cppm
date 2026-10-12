@@ -10,11 +10,11 @@ module;
 #include <utility>
 #include <vector>
 
-export module wasm.js.bindgen.wasm;
+export module wasmto.bindgen.wasm;
 
-import wasm.js.metadata;
+import wasmto.metadata;
 
-export namespace wasm_js::bindgen {
+export namespace wasmto::bindgen {
 
 enum class ValueType : std::uint8_t {
   I32 = 0x7f,
@@ -58,12 +58,12 @@ auto parse_module(std::span<const std::uint8_t> bytes)
 auto strip_binding_metadata(std::span<const std::uint8_t> bytes)
     -> std::expected<std::vector<std::uint8_t>, Error>;
 auto validate_bindings(const Module &module,
-                       std::vector<wasm_js::metadata::BindingRecord> records)
-    -> std::expected<std::vector<wasm_js::metadata::BindingRecord>, Error>;
+                       std::vector<wasmto::metadata::BindingRecord> records)
+    -> std::expected<std::vector<wasmto::metadata::BindingRecord>, Error>;
 
-} // namespace wasm_js::bindgen
+} // namespace wasmto::bindgen
 
-namespace wasm_js::bindgen {
+namespace wasmto::bindgen {
 
 auto fail(std::size_t offset, std::string message) -> std::unexpected<Error> {
   return std::unexpected(Error{offset, std::move(message)});
@@ -314,7 +314,7 @@ auto parse_module(std::span<const std::uint8_t> bytes)
       auto contents = section.take(section.remaining());
       if (!contents)
         return std::unexpected(std::move(contents.error()));
-      if (*name == "wasm_js_bindings") {
+      if (*name == wasmto::metadata::BINDING_SECTION_NAME) {
         module.metadata.insert(module.metadata.end(), contents->begin(),
                                contents->end());
       }
@@ -373,7 +373,7 @@ auto strip_binding_metadata(std::span<const std::uint8_t> bytes)
       auto name = section.name();
       if (!name)
         return std::unexpected(std::move(name.error()));
-      remove = *name == "wasm_js_bindings";
+      remove = *name == wasmto::metadata::BINDING_SECTION_NAME;
     }
     if (!remove) {
       output.insert(output.end(), bytes.begin() + start,
@@ -383,9 +383,9 @@ auto strip_binding_metadata(std::span<const std::uint8_t> bytes)
   return output;
 }
 
-auto wasm_type(wasm_js::metadata::AbiType type, bool result = false)
+auto wasm_type(wasmto::metadata::AbiType type, bool result = false)
     -> std::vector<ValueType> {
-  using AbiType = wasm_js::metadata::AbiType;
+  using AbiType = wasmto::metadata::AbiType;
   switch (type) {
   case AbiType::Void:
     return {};
@@ -423,14 +423,14 @@ auto function_type(const Module &module, std::uint32_t function_index)
 }
 
 auto signature_matches(const FunctionType &type,
-                       const wasm_js::metadata::BindingRecord &record) -> bool {
+                       const wasmto::metadata::BindingRecord &record) -> bool {
   auto expected_parameters = std::vector<ValueType>{};
   for (auto argument : record.arguments) {
     auto lowered = wasm_type(argument);
     expected_parameters.insert(expected_parameters.end(), lowered.begin(),
                                lowered.end());
   }
-  if ((record.flags & wasm_js::metadata::BindingFlag::Result) != 0) {
+  if ((record.flags & wasmto::metadata::BindingFlag::Result) != 0) {
     expected_parameters.push_back(ValueType::I32);
     return expected_parameters == type.parameters &&
            std::vector<ValueType>{ValueType::I32} == type.results;
@@ -440,12 +440,12 @@ auto signature_matches(const FunctionType &type,
 }
 
 auto validate_bindings(const Module &module,
-                       std::vector<wasm_js::metadata::BindingRecord> records)
-    -> std::expected<std::vector<wasm_js::metadata::BindingRecord>, Error> {
+                       std::vector<wasmto::metadata::BindingRecord> records)
+    -> std::expected<std::vector<wasmto::metadata::BindingRecord>, Error> {
   if (!module.has_memory)
     return fail(0, "Wasm module has no memory");
   if (records.empty())
-    return fail(0, "Wasm module has no wasm_js_bindings metadata");
+    return fail(0, "Wasm module has no wasmto_bindings metadata");
   std::sort(records.begin(), records.end(),
             [](const auto &left, const auto &right) {
               return left.identity < right.identity;
@@ -460,7 +460,7 @@ auto validate_bindings(const Module &module,
       return fail(0, "binding metadata contains a duplicate identity");
     }
     const FunctionType *type = nullptr;
-    if (record.kind == wasm_js::metadata::RecordKind::Import) {
+    if (record.kind == wasmto::metadata::RecordKind::Import) {
       for (auto function = std::size_t{}; function < module.imports.size();
            ++function) {
         if (module.imports[function].module == record.js_module &&
@@ -469,7 +469,7 @@ auto validate_bindings(const Module &module,
           break;
         }
       }
-    } else if (record.kind == wasm_js::metadata::RecordKind::Export) {
+    } else if (record.kind == wasmto::metadata::RecordKind::Export) {
       for (const auto &function : module.exports) {
         if (function.name == record.wasm_symbol) {
           type = function_type(module, function.function_index);
@@ -489,4 +489,4 @@ auto validate_bindings(const Module &module,
   return records;
 }
 
-} // namespace wasm_js::bindgen
+} // namespace wasmto::bindgen

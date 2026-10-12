@@ -1,14 +1,8 @@
 version = 1
 
 [[packages]]
-name = "pmacro"
-version = "0.3.0"
-source = "registry+https://registry.litocpp.org/pmacro@0.3.0"
-checksum = "f1eaa99bea98a9532c55a9bc2e4770c7290a301343dcb737957b000311af385c"
-
-[[packages]]
 name = "rstd-alloc"
-version = "0.1.0"
+version = "0.1.7"
 dependencies = [
   "rstd-core",
   "rstd-runtime",
@@ -16,11 +10,11 @@ dependencies = [
 
 [[packages]]
 name = "rstd-basic"
-version = "0.1.0"
+version = "0.1.7"
 
 [[packages]]
 name = "rstd-core"
-version = "0.1.0"
+version = "0.1.7"
 dependencies = [
   "rstd-basic",
   "rstd-runtime",
@@ -28,84 +22,83 @@ dependencies = [
 
 [[packages]]
 name = "rstd-runtime"
-version = "0.1.0"
+version = "0.1.7"
 dependencies = [
   "rstd-basic",
 ]
 
 [[packages]]
 name = "rstd-std"
-version = "0.1.0"
+version = "0.1.7"
 dependencies = [
   "rstd-alloc",
   "rstd-core",
 ]
 
 [[packages]]
-name = "wasm-js"
+name = "wasmto"
 version = "0.1.0"
 dependencies = [
   "rstd-std",
-  "wasm-js-bindgen",
-  "wasm-js-macro",
+  "wasmto-bindgen",
+  "wasmto-macro",
 ]
 
 [[packages]]
-name = "wasm-js-bindgen"
+name = "wasmto-bindgen"
 version = "0.1.0"
 dependencies = [
-  "wasm-js-metadata",
+  "wasmto-metadata",
 ]
 
 [[packages]]
-name = "wasm-js-browser-fixture"
-version = "0.1.0"
-dependencies = [
-  "rstd-std",
-  "wasm-js",
-  "wasm-js-bindgen",
-  "wasm-js-futures",
-  "wasm-js-macro",
-  "wasm-js-web",
-]
-
-[[packages]]
-name = "wasm-js-futures"
+name = "wasmto-browser-fixture"
 version = "0.1.0"
 dependencies = [
   "rstd-std",
-  "wasm-js",
+  "wasmto",
+  "wasmto-bindgen",
+  "wasmto-futures",
+  "wasmto-macro",
+  "wasmto-web",
 ]
 
 [[packages]]
-name = "wasm-js-macro"
-version = "0.1.0"
-dependencies = [
-  "pmacro",
-  "wasm-js-metadata",
-]
-
-[[packages]]
-name = "wasm-js-metadata"
-version = "0.1.0"
-
-[[packages]]
-name = "wasm-js-tests"
-version = "0.1.0"
-dependencies = [
-  "wasm-js-bindgen",
-  "wasm-js-metadata",
-  "wasm-js-webidl",
-]
-
-[[packages]]
-name = "wasm-js-web"
+name = "wasmto-futures"
 version = "0.1.0"
 dependencies = [
   "rstd-std",
-  "wasm-js",
+  "wasmto",
 ]
 
 [[packages]]
-name = "wasm-js-webidl"
+name = "wasmto-macro"
+version = "0.1.0"
+dependencies = [
+  "wasmto-metadata",
+]
+
+[[packages]]
+name = "wasmto-metadata"
+version = "0.1.0"
+
+[[packages]]
+name = "wasmto-tests"
+version = "0.1.0"
+dependencies = [
+  "wasmto-bindgen",
+  "wasmto-metadata",
+  "wasmto-webidl",
+]
+
+[[packages]]
+name = "wasmto-web"
+version = "0.1.0"
+dependencies = [
+  "rstd-std",
+  "wasmto",
+]
+
+[[packages]]
+name = "wasmto-webidl"
 version = "0.1.0"

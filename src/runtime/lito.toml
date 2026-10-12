@@ -1,21 +1,16 @@
 [package]
-name = "wasm-js"
+name = "wasmto"
 version.workspace = true
 license.workspace = true
 authors.workspace = true
 standard = "c++23"
 
 [lib]
-name = "wasm-js"
-module = "wasm.js"
-archive = "wasm.js"
+name = "wasmto"
+module = "wasmto"
+archive = "wasmto"
 
-[dependencies.rstd-std]
-workspace = true
-pub = true
-
-[dependencies.wasm-js-macro]
-workspace = true
-
-[dependencies.wasm-js-bindgen]
-workspace = true
+[dependencies]
+rstd-std = { workspace = true, pub = true }
+wasmto-macro = { workspace = true }
+wasmto-bindgen = { workspace = true }

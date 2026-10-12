@@ -1,24 +1,20 @@
 [package]
-name = "wasm-js-web"
+name = "wasmto-web"
 version.workspace = true
 license.workspace = true
 authors.workspace = true
 standard = "c++23"
 
 [lib]
-name = "wasm-js-web"
-module = "wasm.js.web"
-archive = "wasm.js.web"
+name = "wasmto-web"
+module = "wasmto.web"
+archive = "wasmto.web"
 sources = [
   "src/lib.cppm",
   "src/generated/filesystem.cppm",
   "src/generated/webidl.cppm",
 ]
 
-[dependencies.rstd-std]
-workspace = true
-pub = true
-
-[dependencies.wasm-js]
-workspace = true
-pub = true
+[dependencies]
+rstd-std = { workspace = true, pub = true }
+wasmto = { workspace = true, pub = true }

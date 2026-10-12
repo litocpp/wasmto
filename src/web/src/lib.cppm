@@ -1,4 +1,4 @@
-export module wasm.js.web;
+export module wasmto.web;
 
 export import :filesystem;
 export import :webidl;

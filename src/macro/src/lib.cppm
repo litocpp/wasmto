@@ -9,12 +9,12 @@ module;
 #include <utility>
 #include <vector>
 
-export module wasm.js.macro;
+export module wasmto.macro;
 
 import pmacro;
-import wasm.js.metadata;
+import wasmto.metadata;
 
-namespace metadata = wasm_js::metadata;
+namespace metadata = wasmto::metadata;
 
 auto delimiter_open(pmacro::Delimiter delimiter) noexcept -> char {
   switch (delimiter) {
@@ -303,7 +303,7 @@ auto parse_declaration(pmacro::TokenStream item) -> std::optional<Declaration> {
   } else if (auto inner = wrapped_argument(result_text, "Result")) {
     auto compact = compact_type(result_text);
     if (compact.find(",JsError>") == std::string::npos &&
-        compact.find(",wasm_js::JsError>") == std::string::npos) {
+        compact.find(",wasmto::JsError>") == std::string::npos) {
       return std::nullopt;
     }
     result_value_type = std::move(*inner);
@@ -462,7 +462,7 @@ auto export_argument(const Declaration::Parameter &parameter, std::size_t index)
     -> std::string {
   auto position = std::to_string(index);
   if (parameter.abi == metadata::AbiType::String) {
-    auto borrowed = "wasm_js::abi::require_utf8(rstd::u32(__arg" + position +
+    auto borrowed = "wasmto::abi::require_utf8(rstd::u32(__arg" + position +
                     "_ptr),rstd::u32(__arg" + position + "_len))";
     return parameter.type.find("String") != std::string::npos
                ? "rstd::String::make(" + borrowed + ")"
@@ -508,9 +508,9 @@ auto raw_call(std::string_view name, const Declaration &declaration,
 auto lifted_result(const Declaration &declaration, std::string_view value)
     -> std::string {
   if (declaration.result == metadata::AbiType::String)
-    return "wasm_js::abi::take_utf8(" + std::string(value) + ")";
+    return "wasmto::abi::take_utf8(" + std::string(value) + ")";
   if (declaration.result == metadata::AbiType::Bytes)
-    return "wasm_js::abi::take_bytes(" + std::string(value) + ")";
+    return "wasmto::abi::take_bytes(" + std::string(value) + ")";
   if (declaration.result == metadata::AbiType::JsValue ||
       declaration.result == metadata::AbiType::Promise) {
     return declaration.result_value_type + "::from_raw(rstd::u32(" +
@@ -543,9 +543,9 @@ auto import_body(const Declaration &declaration, std::string_view raw_name)
   if (declaration.result == metadata::AbiType::Void)
     return "{" + call + ";}";
   if (declaration.result == metadata::AbiType::String)
-    return "{return wasm_js::abi::take_utf8(" + call + ");}";
+    return "{return wasmto::abi::take_utf8(" + call + ");}";
   if (declaration.result == metadata::AbiType::Bytes)
-    return "{return wasm_js::abi::take_bytes(" + call + ");}";
+    return "{return wasmto::abi::take_bytes(" + call + ");}";
   if (declaration.result == metadata::AbiType::JsValue ||
       declaration.result == metadata::AbiType::Promise) {
     return "{return " + bare_type(declaration.result_type) +
@@ -567,12 +567,12 @@ auto export_body(const Declaration &declaration) -> std::string {
     auto view = declaration.result_type.find("String") != std::string::npos
                     ? "__result.as_str()"
                     : "__result";
-    return "{auto __result=" + call + ";return wasm_js::abi::pack_utf8(" +
-           view + ");}";
+    return "{auto __result=" + call + ";return wasmto::abi::pack_utf8(" + view +
+           ");}";
   }
   if (declaration.result == metadata::AbiType::Bytes) {
     return "{auto __result=" + call +
-           ";return wasm_js::abi::pack_bytes(__result.as_slice());}";
+           ";return wasmto::abi::pack_bytes(__result.as_slice());}";
   }
   if (declaration.result == metadata::AbiType::Promise)
     return "{auto __result=" + call +
@@ -594,42 +594,41 @@ auto emit_error(pmacro::Context &context, pmacro::Span span,
   return std::unexpected(pmacro::Error::Failure);
 }
 
-[[pmacro::define]]
+[[pmacro::define("wasmto")]]
 auto bindgen(pmacro::AttributeInput input, pmacro::Context &context) noexcept
     -> std::expected<pmacro::TokenStream, pmacro::Error> {
   if (!context.target_triple().starts_with("wasm32-unknown-unknown")) {
     return emit_error(context, input.item_span,
-                      "wasm-js bindgen requires wasm32-unknown-unknown");
+                      "wasmto bindgen requires wasm32-unknown-unknown");
   }
   auto declaration = parse_declaration(input.item);
   if (!declaration) {
     return emit_error(context, input.item_span,
-                      "wasm-js bindgen requires a non-overloaded free function "
+                      "wasmto bindgen requires a non-overloaded free function "
                       "with supported ABI types");
   }
   auto arguments = rendered(input.arguments);
   auto is_import = has_word(arguments, "import");
   auto export_name = quoted_call(arguments, "export_name");
   if (!is_import && !export_name) {
-    return emit_error(
-        context, input.attribute_span,
-        "wasm-js bindgen requires import or export_name(\"...\")");
+    return emit_error(context, input.attribute_span,
+                      "wasmto bindgen requires import or export_name(\"...\")");
   }
   if (is_import && export_name) {
     return emit_error(
         context, input.attribute_span,
-        "wasm-js bindgen import and export_name are mutually exclusive");
+        "wasmto bindgen import and export_name are mutually exclusive");
   }
   if (declaration->result_fallible && !is_import) {
     return emit_error(
         context, input.item_span,
-        "wasm-js Result lowering is currently supported only for imports");
+        "wasmto Result lowering is currently supported only for imports");
   }
   if (declaration->result_optional &&
       declaration->result != metadata::AbiType::JsValue) {
     return emit_error(
         context, input.item_span,
-        "wasm-js Option lowering currently requires Option<JsValue>");
+        "wasmto Option lowering currently requires Option<JsValue>");
   }
   auto js_name = quoted_call(arguments, "js_name");
   auto module = quoted_call(arguments, "js_module");
@@ -638,8 +637,8 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context &context) noexcept
   if (!js_name)
     js_name = declaration->name;
   if (!module)
-    module = is_import ? "wasm_js" : "";
-  auto symbol = std::string("__wasm_js_") + declaration->name;
+    module = is_import ? "wasmto" : "";
+  auto symbol = std::string("__wasmto_bindgen_") + declaration->name;
   if (!is_import)
     symbol = *export_name;
 
@@ -655,7 +654,7 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context &context) noexcept
           (has_word(arguments, "method") ? metadata::BindingFlag::Method : 0) |
           (declaration->result_optional ? metadata::BindingFlag::Optional : 0) |
           (declaration->result_fallible ? metadata::BindingFlag::Result : 0)),
-      .producer = "wasm-js-macro@0.1.0",
+      .producer = "wasmto-macro@0.1.0",
       .identity = std::string(context.macro_identity()) + "::" +
                   declaration->name + (is_import ? ":import" : ":export"),
       .js_module = *module,
@@ -672,7 +671,7 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context &context) noexcept
   }
 
   auto source = std::string{};
-  auto raw_name = std::string("__wasm_js_raw_") + declaration->name;
+  auto raw_name = std::string("__wasmto_raw_") + declaration->name;
   if (is_import) {
     source += "extern \"C\" [[clang::import_module(\"" + *module +
               "\"),clang::import_name(\"" + symbol + "\")]] auto " + raw_name +
@@ -695,9 +694,9 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context &context) noexcept
     source += ")noexcept->" + raw_result_type(*declaration);
     source += export_body(*declaration);
   }
-  source +=
-      "\nasm(R\"wasm_js(.section .custom_section.wasm_js_bindings,\"\",@\n";
+  source += "\nasm(R\"wasmto(.section .custom_section." +
+            std::string(metadata::BINDING_SECTION_NAME) + ",\"\",@\n";
   source += metadata::assembly_bytes(*encoded);
-  source += ".text\n)wasm_js\");\n";
+  source += ".text\n)wasmto\");\n";
   return context.parse(source);
 }

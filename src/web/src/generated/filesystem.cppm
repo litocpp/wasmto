@@ -2,90 +2,90 @@
 module;
 #include <rstd/macro.hpp>
 
-export module wasm.js.web:filesystem;
+export module wasmto.web:filesystem;
 
 import rstd;
-import wasm.js;
+import wasmto;
 
 using namespace rstd::prelude;
 
-namespace wasm_js::web::abi
+namespace wasmto::web::abi
 {
 
 extern "C" {
 #if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
-#define WASM_JS_WEB_IMPORT(name) [[clang::import_module("wasm_js"), clang::import_name(name)]]
+#define WASMTO_WEB_IMPORT(name) [[clang::import_module("wasmto"), clang::import_name(name)]]
 #else
-#define WASM_JS_WEB_IMPORT(name)
+#define WASMTO_WEB_IMPORT(name)
 #endif
-WASM_JS_WEB_IMPORT("__wjs_storage_manager")
+WASMTO_WEB_IMPORT("__wasmto_runtime_storage_manager")
 auto storage_manager() noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_storage_get_directory")
+WASMTO_WEB_IMPORT("__wasmto_runtime_storage_get_directory")
 auto storage_get_directory(rstd::uint32_t storage) noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_handle_kind")
+WASMTO_WEB_IMPORT("__wasmto_runtime_handle_kind")
 auto handle_kind(rstd::uint32_t handle) noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_handle_name")
+WASMTO_WEB_IMPORT("__wasmto_runtime_handle_name")
 auto handle_name(rstd::uint32_t handle) noexcept -> rstd::uint64_t;
-WASM_JS_WEB_IMPORT("__wjs_directory_get_directory_handle")
+WASMTO_WEB_IMPORT("__wasmto_runtime_directory_get_directory_handle")
 auto directory_get_directory_handle(rstd::uint32_t directory,
                                     rstd::uint32_t pointer,
                                     rstd::uint32_t length,
                                     rstd::uint32_t create) noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_directory_get_file_handle")
+WASMTO_WEB_IMPORT("__wasmto_runtime_directory_get_file_handle")
 auto directory_get_file_handle(rstd::uint32_t directory,
                                rstd::uint32_t pointer,
                                rstd::uint32_t length,
                                rstd::uint32_t create) noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_directory_remove_entry")
+WASMTO_WEB_IMPORT("__wasmto_runtime_directory_remove_entry")
 auto directory_remove_entry(rstd::uint32_t directory,
                             rstd::uint32_t pointer,
                             rstd::uint32_t length,
                             rstd::uint32_t recursive) noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_directory_entries")
+WASMTO_WEB_IMPORT("__wasmto_runtime_directory_entries")
 auto directory_entries(rstd::uint32_t directory) noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_file_get_file")
+WASMTO_WEB_IMPORT("__wasmto_runtime_file_get_file")
 auto file_get_file(rstd::uint32_t file) noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_file_create_writable")
+WASMTO_WEB_IMPORT("__wasmto_runtime_file_create_writable")
 auto file_create_writable(rstd::uint32_t file, rstd::uint32_t keep_existing_data) noexcept
     -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_file_create_sync_access_handle")
+WASMTO_WEB_IMPORT("__wasmto_runtime_file_create_sync_access_handle")
 auto file_create_sync_access_handle(rstd::uint32_t file) noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_writable_write")
+WASMTO_WEB_IMPORT("__wasmto_runtime_writable_write")
 auto writable_write(rstd::uint32_t stream,
                     rstd::uint32_t pointer,
                     rstd::uint32_t length) noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_writable_seek")
+WASMTO_WEB_IMPORT("__wasmto_runtime_writable_seek")
 auto writable_seek(rstd::uint32_t stream, double position) noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_writable_truncate")
+WASMTO_WEB_IMPORT("__wasmto_runtime_writable_truncate")
 auto writable_truncate(rstd::uint32_t stream, double size) noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_writable_close")
+WASMTO_WEB_IMPORT("__wasmto_runtime_writable_close")
 auto writable_close(rstd::uint32_t stream) noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_file_array_buffer")
+WASMTO_WEB_IMPORT("__wasmto_runtime_file_array_buffer")
 auto file_array_buffer(rstd::uint32_t file) noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_sync_get_size")
+WASMTO_WEB_IMPORT("__wasmto_runtime_sync_get_size")
 auto sync_get_size(rstd::uint32_t handle) noexcept -> double;
-WASM_JS_WEB_IMPORT("__wjs_sync_read")
+WASMTO_WEB_IMPORT("__wasmto_runtime_sync_read")
 auto sync_read(rstd::uint32_t handle,
                rstd::uint32_t pointer,
                rstd::uint32_t length,
                double         at) noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_sync_write")
+WASMTO_WEB_IMPORT("__wasmto_runtime_sync_write")
 auto sync_write(rstd::uint32_t handle,
                 rstd::uint32_t pointer,
                 rstd::uint32_t length,
                 double         at) noexcept -> rstd::uint32_t;
-WASM_JS_WEB_IMPORT("__wjs_sync_truncate")
+WASMTO_WEB_IMPORT("__wasmto_runtime_sync_truncate")
 void sync_truncate(rstd::uint32_t handle, double size) noexcept;
-WASM_JS_WEB_IMPORT("__wjs_sync_flush")
+WASMTO_WEB_IMPORT("__wasmto_runtime_sync_flush")
 void sync_flush(rstd::uint32_t handle) noexcept;
-WASM_JS_WEB_IMPORT("__wjs_sync_close")
+WASMTO_WEB_IMPORT("__wasmto_runtime_sync_close")
 void sync_close(rstd::uint32_t handle) noexcept;
-#undef WASM_JS_WEB_IMPORT
+#undef WASMTO_WEB_IMPORT
 }
 
-} // namespace wasm_js::web::abi
+} // namespace wasmto::web::abi
 
-export namespace wasm_js::web
+export namespace wasmto::web
 {
 
 enum class FileSystemHandleKind { File, Directory };
@@ -161,7 +161,7 @@ public:
                                                                   : FileSystemHandleKind::Directory;
     }
     auto name() const -> String {
-        return wasm_js::abi::take_utf8(abi::handle_name(value_.raw().to_primitive()));
+        return wasmto::abi::take_utf8(abi::handle_name(value_.raw().to_primitive()));
     }
 
 private:
@@ -317,5 +317,5 @@ inline auto array_buffer(const File& file) -> Promise<ArrayBuffer> {
     return Promise<ArrayBuffer>::from_raw(u32(abi::file_array_buffer(file.raw().to_primitive())));
 }
 
-} // namespace wasm_js::web
+} // namespace wasmto::web
 // clang-format on

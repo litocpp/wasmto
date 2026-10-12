@@ -1,22 +1,22 @@
 module;
 #include <rstd/macro.hpp>
 
-export module wasm.js;
+export module wasmto;
 
 import rstd;
 
 using namespace rstd::prelude;
 
-namespace wasm_js::abi {
+namespace wasmto::abi {
 
 extern "C" {
 #if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
-[[clang::import_module("wasm_js"), clang::import_name("__wjs_clone")]]
+[[clang::import_module("wasmto"), clang::import_name("__wasmto_runtime_clone")]]
 #endif
 auto clone_handle(rstd::uint32_t handle) noexcept -> rstd::uint32_t;
 
 #if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
-[[clang::import_module("wasm_js"), clang::import_name("__wjs_drop")]]
+[[clang::import_module("wasmto"), clang::import_name("__wasmto_runtime_drop")]]
 #endif
 void drop_handle(rstd::uint32_t handle) noexcept;
 
@@ -24,9 +24,9 @@ auto __rstd_alloc(rstd::size_t size, rstd::size_t alignment) -> void *;
 void __rstd_dealloc(void *pointer, rstd::size_t size, rstd::size_t alignment);
 }
 
-} // namespace wasm_js::abi
+} // namespace wasmto::abi
 
-export namespace wasm_js {
+export namespace wasmto {
 
 class JsValue {
 public:
@@ -150,7 +150,7 @@ auto borrowed_utf8(u32 pointer, u32 length) noexcept
 auto require_utf8(u32 pointer, u32 length) -> ref<str> {
   auto text = borrowed_utf8(pointer, length);
   if (text.is_err())
-    rstd::panic{"wasm-js received invalid UTF-8"};
+    rstd::panic{"wasmto received invalid UTF-8"};
   return text.unwrap();
 }
 
@@ -236,88 +236,84 @@ void free_buffer(OwnedBuffer buffer) noexcept {
 
 } // namespace abi
 
-[[pmacro::attr("wasm-js-macro::bindgen", import, js_namespace("performance"),
+[[pmacro::attr("wasmto::bindgen", import, js_namespace("performance"),
                js_name("now"))]]
 auto performance_now() noexcept -> double;
 
-[[pmacro::attr("wasm-js-macro::bindgen", export_name("wasm_js_runtime_clock"),
+[[pmacro::attr("wasmto::bindgen", export_name("wasmto_runtime_clock"),
                js_name("runtimeClock"))]]
 inline auto runtime_clock() noexcept -> double {
   return performance_now();
 }
 
-[[pmacro::attr("wasm-js-macro::bindgen", import, js_namespace("text"),
+[[pmacro::attr("wasmto::bindgen", import, js_namespace("text"),
                js_name("upper"))]]
 auto imported_upper(ref<str> value) -> String;
 
-[[pmacro::attr("wasm-js-macro::bindgen",
-               export_name("wasm_js_string_roundtrip"),
+[[pmacro::attr("wasmto::bindgen", export_name("wasmto_string_roundtrip"),
                js_name("stringRoundtrip"))]]
 inline auto string_roundtrip(ref<str> value) -> String {
   return imported_upper(value);
 }
 
-[[pmacro::attr("wasm-js-macro::bindgen", import, js_namespace("bytes"),
+[[pmacro::attr("wasmto::bindgen", import, js_namespace("bytes"),
                js_name("reverse"))]]
 auto imported_reverse(slice<byte> value) -> Vec<byte>;
 
-[[pmacro::attr("wasm-js-macro::bindgen", export_name("wasm_js_bytes_roundtrip"),
+[[pmacro::attr("wasmto::bindgen", export_name("wasmto_bytes_roundtrip"),
                js_name("bytesRoundtrip"))]]
 inline auto bytes_roundtrip(slice<byte> value) -> Vec<byte> {
   return imported_reverse(value);
 }
 
-[[pmacro::attr("wasm-js-macro::bindgen", import, js_namespace("values"),
+[[pmacro::attr("wasmto::bindgen", import, js_namespace("values"),
                js_name("current"))]]
 auto imported_value() -> JsValue;
 
-[[pmacro::attr("wasm-js-macro::bindgen", export_name("wasm_js_value_roundtrip"),
+[[pmacro::attr("wasmto::bindgen", export_name("wasmto_value_roundtrip"),
                js_name("valueRoundtrip"))]]
 inline auto value_roundtrip(JsValue value) -> JsValue {
   return rstd::move(value);
 }
 
-[[pmacro::attr("wasm-js-macro::bindgen", import, js_namespace("values"),
+[[pmacro::attr("wasmto::bindgen", import, js_namespace("values"),
                js_name("optional"))]]
 auto imported_optional() -> Option<JsValue>;
 
-[[pmacro::attr("wasm-js-macro::bindgen",
-               export_name("wasm_js_optional_present"),
+[[pmacro::attr("wasmto::bindgen", export_name("wasmto_optional_present"),
                js_name("optionalPresent"))]]
 inline auto optional_present() -> bool {
   return imported_optional().is_some();
 }
 
-[[pmacro::attr("wasm-js-macro::bindgen", import, js_namespace("values"),
+[[pmacro::attr("wasmto::bindgen", import, js_namespace("values"),
                js_name("throwing"))]]
-auto imported_fallible() -> Result<JsValue, JsError>;
+auto imported_fallible() -> Result<JsValue, wasmto::JsError>;
 
-[[pmacro::attr("wasm-js-macro::bindgen", export_name("wasm_js_catches_import"),
+[[pmacro::attr("wasmto::bindgen", export_name("wasmto_catches_import"),
                js_name("catchesImport"))]]
 inline auto catches_import() -> bool {
   return imported_fallible().is_err();
 }
 
-[[pmacro::attr("wasm-js-macro::bindgen", import, js_namespace("values"),
+[[pmacro::attr("wasmto::bindgen", import, js_namespace("values"),
                js_name("promise"))]]
 auto imported_promise() -> Promise<JsValue>;
 
-[[pmacro::attr("wasm-js-macro::bindgen",
-               export_name("wasm_js_promise_roundtrip"),
+[[pmacro::attr("wasmto::bindgen", export_name("wasmto_promise_roundtrip"),
                js_name("promiseRoundtrip"))]]
 inline auto promise_roundtrip() -> Promise<JsValue> {
   return imported_promise();
 }
 
-[[pmacro::attr("wasm-js-macro::bindgen", import, js_namespace("values"),
+[[pmacro::attr("wasmto::bindgen", import, js_namespace("values"),
                js_name("rejected"))]]
 auto imported_rejected_promise() -> Promise<JsValue>;
 
-[[pmacro::attr("wasm-js-macro::bindgen",
-               export_name("wasm_js_rejected_promise"),
+[[pmacro::attr("wasmto::bindgen", export_name("wasmto_rejected_promise"),
                js_name("rejectedPromise"))]]
 inline auto rejected_promise() -> Promise<JsValue> {
   return imported_rejected_promise();
 }
 
-} // namespace wasm_js
+} // namespace wasmto

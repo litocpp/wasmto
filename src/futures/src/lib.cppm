@@ -1,37 +1,39 @@
 module;
 #include <rstd/macro.hpp>
 
-export module wasm.js.futures;
+export module wasmto.futures;
 
 import rstd;
-import wasm.js;
+import wasmto;
 
 using namespace rstd::prelude;
 
-namespace wasm_js::futures::abi {
+namespace wasmto::futures::abi {
 
 extern "C" {
 #if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
-[[clang::import_module("wasm_js"),
-  clang::import_name("__wjs_promise_subscribe")]]
+[[clang::import_module("wasmto"),
+  clang::import_name("__wasmto_runtime_promise_subscribe")]]
 #endif
 auto subscribe_promise(rstd::uint32_t promise, rstd::uint32_t state) noexcept
     -> rstd::uint32_t;
 
 #if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
-[[clang::import_module("wasm_js"), clang::import_name("__wjs_promise_cancel")]]
+[[clang::import_module("wasmto"),
+  clang::import_name("__wasmto_runtime_promise_cancel")]]
 #endif
 void cancel_promise(rstd::uint32_t token) noexcept;
 
 #if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
-[[clang::import_module("wasm_js"), clang::import_name("__wjs_queue_microtask")]]
+[[clang::import_module("wasmto"),
+  clang::import_name("__wasmto_runtime_queue_microtask")]]
 #endif
 void queue_microtask(rstd::uint32_t task) noexcept;
 }
 
-} // namespace wasm_js::futures::abi
+} // namespace wasmto::futures::abi
 
-namespace wasm_js::futures {
+namespace wasmto::futures {
 
 struct PromiseState {
   using CompleteFn = void (*)(PromiseState *, u32) noexcept;
@@ -240,16 +242,16 @@ void spawn(F future)
   schedule(rstd::addressof(raw->base));
 }
 
-} // namespace wasm_js::futures
+} // namespace wasmto::futures
 
 extern "C" {
 
 #if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
-[[clang::export_name("__wjs_future_resolve")]]
+[[clang::export_name("__wasmto_runtime_future_resolve")]]
 #endif
-void wasm_js_future_resolve(rstd::uint32_t state,
-                            rstd::uint32_t value) noexcept {
-  auto *base = reinterpret_cast<wasm_js::futures::PromiseState *>(
+void wasmto_future_resolve(rstd::uint32_t state,
+                           rstd::uint32_t value) noexcept {
+  auto *base = reinterpret_cast<wasmto::futures::PromiseState *>(
       static_cast<rstd::uintptr_t>(state));
   if (base == nullptr || base->completed)
     return;
@@ -257,11 +259,10 @@ void wasm_js_future_resolve(rstd::uint32_t state,
 }
 
 #if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
-[[clang::export_name("__wjs_future_reject")]]
+[[clang::export_name("__wasmto_runtime_future_reject")]]
 #endif
-void wasm_js_future_reject(rstd::uint32_t state,
-                           rstd::uint32_t value) noexcept {
-  auto *base = reinterpret_cast<wasm_js::futures::PromiseState *>(
+void wasmto_future_reject(rstd::uint32_t state, rstd::uint32_t value) noexcept {
+  auto *base = reinterpret_cast<wasmto::futures::PromiseState *>(
       static_cast<rstd::uintptr_t>(state));
   if (base == nullptr || base->completed)
     return;
@@ -269,10 +270,10 @@ void wasm_js_future_reject(rstd::uint32_t state,
 }
 
 #if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
-[[clang::export_name("__wjs_poll_task")]]
+[[clang::export_name("__wasmto_runtime_poll_task")]]
 #endif
-void wasm_js_poll_task(rstd::uint32_t task) noexcept {
-  auto *state = reinterpret_cast<wasm_js::futures::TaskState *>(
+void wasmto_poll_task(rstd::uint32_t task) noexcept {
+  auto *state = reinterpret_cast<wasmto::futures::TaskState *>(
       static_cast<rstd::uintptr_t>(task));
   if (state != nullptr)
     state->run(state);

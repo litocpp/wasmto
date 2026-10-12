@@ -7,9 +7,9 @@ module;
 #include <string>
 #include <string_view>
 
-export module wasm.js.webidl;
+export module wasmto.webidl;
 
-import wasm.js.webidl.core;
+import wasmto.webidl.core;
 
 namespace {
 
@@ -38,7 +38,7 @@ auto write_text(const std::filesystem::path &path, std::string_view value)
 }
 
 auto usage() -> int {
-  std::fprintf(stderr, "usage: wasm-js-webidl <generate|check> <input.webidl> "
+  std::fprintf(stderr, "usage: wasmto-webidl <generate|check> <input.webidl> "
                        "<filesystem.cppm> <webidl.cppm>\n");
   return 2;
 }
@@ -50,18 +50,18 @@ auto main(int argc, char **argv) -> int {
     return usage();
   auto source = read_text(argv[2]);
   if (!source) {
-    std::fprintf(stderr, "wasm-js-webidl: cannot read input\n");
+    std::fprintf(stderr, "wasmto-webidl: cannot read input\n");
     return 1;
   }
-  auto document = wasm_js::webidl::parse(*source);
+  auto document = wasmto::webidl::parse(*source);
   if (!document) {
-    std::fprintf(stderr, "wasm-js-webidl: input:%zu: %s\n",
+    std::fprintf(stderr, "wasmto-webidl: input:%zu: %s\n",
                  document.error().offset, document.error().message.c_str());
     return 1;
   }
-  auto generated = wasm_js::webidl::generate(*document);
+  auto generated = wasmto::webidl::generate(*document);
   if (!generated) {
-    std::fprintf(stderr, "wasm-js-webidl: %s\n",
+    std::fprintf(stderr, "wasmto-webidl: %s\n",
                  generated.error().message.c_str());
     return 1;
   }
@@ -69,7 +69,7 @@ auto main(int argc, char **argv) -> int {
   if (command == "generate") {
     if (!write_text(argv[3], generated->filesystem) ||
         !write_text(argv[4], generated->metadata)) {
-      std::fprintf(stderr, "wasm-js-webidl: cannot write generated source\n");
+      std::fprintf(stderr, "wasmto-webidl: cannot write generated source\n");
       return 1;
     }
     return 0;
@@ -79,13 +79,13 @@ auto main(int argc, char **argv) -> int {
     auto metadata = read_text(argv[4]);
     if (!filesystem || !metadata) {
       std::fprintf(stderr,
-                   "wasm-js-webidl: cannot read checked generated source\n");
+                   "wasmto-webidl: cannot read checked generated source\n");
       return 1;
     }
     if (*filesystem != generated->filesystem ||
         *metadata != generated->metadata) {
       std::fprintf(stderr,
-                   "wasm-js-webidl: checked generated source is stale\n");
+                   "wasmto-webidl: checked generated source is stale\n");
       return 1;
     }
     return 0;

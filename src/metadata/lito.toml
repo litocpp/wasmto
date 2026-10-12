@@ -1,11 +1,11 @@
 [package]
-name = "wasm-js-metadata"
+name = "wasmto-metadata"
 version.workspace = true
 license.workspace = true
 authors.workspace = true
 standard = "c++23"
 
 [lib]
-name = "wasm-js-metadata"
-module = "wasm.js.metadata"
-archive = "wasm.js.metadata"
+name = "wasmto-metadata"
+module = "wasmto.metadata"
+archive = "wasmto.metadata"

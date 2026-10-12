@@ -9,10 +9,11 @@ module;
 #include <utility>
 #include <vector>
 
-export module wasm.js.metadata;
+export module wasmto.metadata;
 
-export namespace wasm_js::metadata {
+export namespace wasmto::metadata {
 
+inline constexpr std::string_view BINDING_SECTION_NAME = "wasmto_bindings";
 inline constexpr std::uint16_t SCHEMA_MAJOR = 1;
 inline constexpr std::uint16_t SCHEMA_MINOR = 0;
 inline constexpr std::size_t MAX_RECORD_SIZE = 1024 * 1024;
@@ -85,9 +86,9 @@ auto decode(std::span<const std::uint8_t> bytes)
 auto assembly_bytes(std::span<const std::uint8_t> bytes) -> std::string;
 auto abi_name(AbiType type) noexcept -> std::string_view;
 
-} // namespace wasm_js::metadata
+} // namespace wasmto::metadata
 
-namespace wasm_js::metadata {
+namespace wasmto::metadata {
 
 auto failure(ErrorCode code, std::size_t offset, std::string message)
     -> std::unexpected<Error> {
@@ -436,4 +437,4 @@ auto abi_name(AbiType type) noexcept -> std::string_view {
   return "unknown";
 }
 
-} // namespace wasm_js::metadata
+} // namespace wasmto::metadata

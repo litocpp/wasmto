@@ -13,13 +13,13 @@ module;
 #include <utility>
 #include <vector>
 
-export module wasm.js.bindgen;
+export module wasmto.bindgen;
 
-import wasm.js.bindgen.wasm;
-import wasm.js.metadata;
+import wasmto.bindgen.wasm;
+import wasmto.metadata;
 
-namespace metadata = wasm_js::metadata;
-namespace bindgen = wasm_js::bindgen;
+namespace metadata = wasmto::metadata;
+namespace bindgen = wasmto::bindgen;
 
 struct Options {
   std::filesystem::path input;
@@ -61,7 +61,7 @@ auto parse_options(int argc, char **argv)
   }
   if (!target.starts_with("wasm32-unknown-unknown")) {
     return std::unexpected(
-        "wasm-js-bindgen only supports wasm32-unknown-unknown");
+        "wasmto-bindgen only supports wasm32-unknown-unknown");
   }
   return Options{
       .input = std::filesystem::path(input),
@@ -280,81 +280,91 @@ auto generated_javascript(const std::vector<metadata::BindingRecord> &records)
       "function makeImports(bindings) {\n"
       "  const imports = { rstd: { panic(ptr, len) { throw new Error(utf8(ptr, "
       "len)); } }, "
-      "wasm_js: {\n"
-      "    __wjs_clone(handle) { return addObject(getObject(handle)); },\n"
-      "    __wjs_drop(handle) { dropObject(handle); },\n"
-      "    __wjs_promise_subscribe(handle, state) {\n"
+      "wasmto: {\n"
+      "    __wasmto_runtime_clone(handle) { return "
+      "addObject(getObject(handle)); },\n"
+      "    __wasmto_runtime_drop(handle) { dropObject(handle); },\n"
+      "    __wasmto_runtime_promise_subscribe(handle, state) {\n"
       "      const token = addObject({ active: true });\n"
       "      Promise.resolve(getObject(handle)).then(\n"
       "        value => { const entry = getObject(token); if (entry?.active) { "
       "entry.active = "
-      "false; dropObject(token); wasm.__wjs_future_resolve(state, "
+      "false; dropObject(token); wasm.__wasmto_runtime_future_resolve(state, "
       "addObject(value)); } },\n"
       "        error => { const entry = getObject(token); if (entry?.active) { "
       "entry.active = "
-      "false; dropObject(token); wasm.__wjs_future_reject(state, "
+      "false; dropObject(token); wasm.__wasmto_runtime_future_reject(state, "
       "addObject(error)); } });\n"
       "      return token;\n"
       "    },\n"
-      "    __wjs_promise_cancel(token) { const entry = getObject(token); if "
+      "    __wasmto_runtime_promise_cancel(token) { const entry = "
+      "getObject(token); if "
       "(entry) entry.active "
       "= false; dropObject(token); },\n"
-      "    __wjs_queue_microtask(task) { queueMicrotask(() => "
-      "wasm.__wjs_poll_task(task)); },\n"
-      "    __wjs_storage_manager() { return addObject(navigator.storage); },\n"
-      "    __wjs_storage_get_directory(storage) { return "
+      "    __wasmto_runtime_queue_microtask(task) { queueMicrotask(() => "
+      "wasm.__wasmto_runtime_poll_task(task)); },\n"
+      "    __wasmto_runtime_storage_manager() { return "
+      "addObject(navigator.storage); },\n"
+      "    __wasmto_runtime_storage_get_directory(storage) { return "
       "promise(getObject(storage).getDirectory()); },\n"
-      "    __wjs_handle_kind(handle) { return getObject(handle).kind === "
+      "    __wasmto_runtime_handle_kind(handle) { return "
+      "getObject(handle).kind === "
       "'directory' ? 1 : 0; },\n"
-      "    __wjs_handle_name(handle) { return "
+      "    __wasmto_runtime_handle_name(handle) { return "
       "packString(String(getObject(handle).name)); },\n"
-      "    __wjs_directory_get_directory_handle(directory, ptr, len, create) { "
+      "    __wasmto_runtime_directory_get_directory_handle(directory, ptr, "
+      "len, create) { "
       "return "
       "promise(getObject(directory).getDirectoryHandle(utf8(ptr, len), { "
       "create: Boolean(create) "
       "})); },\n"
-      "    __wjs_directory_get_file_handle(directory, ptr, len, create) { "
+      "    __wasmto_runtime_directory_get_file_handle(directory, ptr, len, "
+      "create) { "
       "return "
       "promise(getObject(directory).getFileHandle(utf8(ptr, len), { create: "
       "Boolean(create) })); "
       "},\n"
-      "    __wjs_directory_remove_entry(directory, ptr, len, recursive) { "
+      "    __wasmto_runtime_directory_remove_entry(directory, ptr, len, "
+      "recursive) { "
       "return "
       "promise(getObject(directory).removeEntry(utf8(ptr, len), { recursive: "
       "Boolean(recursive) })); },\n"
-      "    __wjs_directory_entries(directory) { return "
+      "    __wasmto_runtime_directory_entries(directory) { return "
       "addObject(getObject(directory).entries()); },\n"
-      "    __wjs_file_get_file(file) { return "
+      "    __wasmto_runtime_file_get_file(file) { return "
       "promise(getObject(file).getFile()); },\n"
-      "    __wjs_file_create_writable(file, keep) { return "
+      "    __wasmto_runtime_file_create_writable(file, keep) { return "
       "promise(getObject(file).createWritable({ keepExistingData: "
       "Boolean(keep) })); },\n"
-      "    __wjs_file_create_sync_access_handle(file) { const value = "
+      "    __wasmto_runtime_file_create_sync_access_handle(file) { const value "
+      "= "
       "getObject(file); return "
       "promise(typeof value.createSyncAccessHandle === 'function' ? "
       "value.createSyncAccessHandle() : Promise.reject(new "
       "TypeError('FileSystemSyncAccessHandle "
       "requires a Dedicated Worker'))); },\n"
-      "    __wjs_writable_write(stream, ptr, len) { return "
+      "    __wasmto_runtime_writable_write(stream, ptr, len) { return "
       "promise(getObject(stream).write(bytes(ptr, len).slice())); },\n"
-      "    __wjs_writable_seek(stream, position) { return "
+      "    __wasmto_runtime_writable_seek(stream, position) { return "
       "promise(getObject(stream).seek(position)); },\n"
-      "    __wjs_writable_truncate(stream, size) { return "
+      "    __wasmto_runtime_writable_truncate(stream, size) { return "
       "promise(getObject(stream).truncate(size)); },\n"
-      "    __wjs_writable_close(stream) { return "
+      "    __wasmto_runtime_writable_close(stream) { return "
       "promise(getObject(stream).close()); },\n"
-      "    __wjs_file_array_buffer(file) { return "
+      "    __wasmto_runtime_file_array_buffer(file) { return "
       "promise(getObject(file).arrayBuffer()); },\n"
-      "    __wjs_sync_get_size(handle) { return getObject(handle).getSize(); "
+      "    __wasmto_runtime_sync_get_size(handle) { return "
+      "getObject(handle).getSize(); "
       "},\n"
-      "    __wjs_sync_read(handle, ptr, len, at) { return "
+      "    __wasmto_runtime_sync_read(handle, ptr, len, at) { return "
       "getObject(handle).read(bytes(ptr, len), { at }); },\n"
-      "    __wjs_sync_write(handle, ptr, len, at) { return "
+      "    __wasmto_runtime_sync_write(handle, ptr, len, at) { return "
       "getObject(handle).write(bytes(ptr, len), { at }); },\n"
-      "    __wjs_sync_truncate(handle, size) { "
+      "    __wasmto_runtime_sync_truncate(handle, size) { "
       "getObject(handle).truncate(size); },\n"
-      "    __wjs_sync_flush(handle) { getObject(handle).flush(); },\n"
-      "    __wjs_sync_close(handle) { getObject(handle).close(); }\n"
+      "    __wasmto_runtime_sync_flush(handle) { getObject(handle).flush(); "
+      "},\n"
+      "    __wasmto_runtime_sync_close(handle) { getObject(handle).close(); }\n"
       "  } };\n"};
   for (const auto &record : records) {
     if (record.kind != metadata::RecordKind::Import)
@@ -599,7 +609,7 @@ auto run(const Options &options) -> std::expected<void, std::string> {
   }
   auto records = metadata::decode(module->metadata);
   if (!records) {
-    return std::unexpected("cannot decode wasm-js metadata at byte " +
+    return std::unexpected("cannot decode wasmto metadata at byte " +
                            std::to_string(records.error().offset) + ": " +
                            records.error().message);
   }
@@ -608,7 +618,7 @@ auto run(const Options &options) -> std::expected<void, std::string> {
     return std::unexpected(std::move(validated.error().message));
   auto final_wasm = bindgen::strip_binding_metadata(*bytes);
   if (!final_wasm) {
-    return std::unexpected("cannot remove wasm-js metadata at byte " +
+    return std::unexpected("cannot remove wasmto metadata at byte " +
                            std::to_string(final_wasm.error().offset) + ": " +
                            final_wasm.error().message);
   }
@@ -636,12 +646,12 @@ auto run(const Options &options) -> std::expected<void, std::string> {
 auto main(int argc, char **argv) -> int {
   auto options = parse_options(argc, argv);
   if (!options) {
-    std::fprintf(stderr, "wasm-js-bindgen: %s\n", options.error().c_str());
+    std::fprintf(stderr, "wasmto-bindgen: %s\n", options.error().c_str());
     return 2;
   }
   auto result = run(*options);
   if (!result) {
-    std::fprintf(stderr, "wasm-js-bindgen: %s\n", result.error().c_str());
+    std::fprintf(stderr, "wasmto-bindgen: %s\n", result.error().c_str());
     return 1;
   }
   return 0;
