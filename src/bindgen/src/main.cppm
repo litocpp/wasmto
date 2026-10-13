@@ -19,640 +19,577 @@ import wasmto.bindgen.wasm;
 import wasmto.metadata;
 
 namespace metadata = wasmto::metadata;
-namespace bindgen = wasmto::bindgen;
+namespace bindgen  = wasmto::bindgen;
 
 struct Options {
-  std::filesystem::path input;
-  std::filesystem::path output;
-  std::filesystem::path response;
-  std::string target;
-  std::string profile;
-  std::string package;
-  std::string kind;
-  std::string name;
+    std::filesystem::path input;
+    std::filesystem::path output;
+    std::filesystem::path response;
+    std::string           target;
+    std::string           profile;
+    std::string           package;
+    std::string           kind;
+    std::string           name;
 };
 
-auto argument_value(int argc, char **argv, std::string_view name)
-    -> std::string_view {
-  for (auto index = 1; index + 1 < argc; ++index) {
-    if (std::string_view(argv[index]) == name)
-      return argv[index + 1];
-  }
-  return {};
+auto argument_value(int argc, char** argv, std::string_view name) -> std::string_view {
+    for (auto index = 1; index + 1 < argc; ++index) {
+        if (std::string_view(argv[index]) == name) return argv[index + 1];
+    }
+    return {};
 }
 
-auto parse_options(int argc, char **argv)
-    -> std::expected<Options, std::string> {
-  if (argument_value(argc, argv, "--lito-artifact-processor") != "1") {
-    return std::unexpected("unsupported artifact processor protocol");
-  }
-  auto input = argument_value(argc, argv, "--input");
-  auto output = argument_value(argc, argv, "--output");
-  auto response = argument_value(argc, argv, "--response");
-  auto target = argument_value(argc, argv, "--target");
-  auto profile = argument_value(argc, argv, "--profile");
-  auto package = argument_value(argc, argv, "--package");
-  auto kind = argument_value(argc, argv, "--kind");
-  auto name = argument_value(argc, argv, "--name");
-  if (input.empty() || output.empty() || response.empty() || target.empty() ||
-      profile.empty() || package.empty() || kind.empty() || name.empty()) {
-    return std::unexpected(
-        "artifact processor invocation is missing a required argument");
-  }
-  if (!target.starts_with("wasm32-unknown-unknown")) {
-    return std::unexpected(
-        "wasmto-bindgen only supports wasm32-unknown-unknown");
-  }
-  return Options{
-      .input = std::filesystem::path(input),
-      .output = std::filesystem::path(output),
-      .response = std::filesystem::path(response),
-      .target = std::string(target),
-      .profile = std::string(profile),
-      .package = std::string(package),
-      .kind = std::string(kind),
-      .name = std::string(name),
-  };
+auto parse_options(int argc, char** argv) -> std::expected<Options, std::string> {
+    if (argument_value(argc, argv, "--lito-artifact-processor") != "1") {
+        return std::unexpected("unsupported artifact processor protocol");
+    }
+    auto input    = argument_value(argc, argv, "--input");
+    auto output   = argument_value(argc, argv, "--output");
+    auto response = argument_value(argc, argv, "--response");
+    auto target   = argument_value(argc, argv, "--target");
+    auto profile  = argument_value(argc, argv, "--profile");
+    auto package  = argument_value(argc, argv, "--package");
+    auto kind     = argument_value(argc, argv, "--kind");
+    auto name     = argument_value(argc, argv, "--name");
+    if (input.empty() || output.empty() || response.empty() || target.empty() || profile.empty() ||
+        package.empty() || kind.empty() || name.empty()) {
+        return std::unexpected("artifact processor invocation is missing a required argument");
+    }
+    if (! target.starts_with("wasm32-unknown-unknown")) {
+        return std::unexpected("wasmto-bindgen only supports wasm32-unknown-unknown");
+    }
+    return Options {
+        .input    = std::filesystem::path(input),
+        .output   = std::filesystem::path(output),
+        .response = std::filesystem::path(response),
+        .target   = std::string(target),
+        .profile  = std::string(profile),
+        .package  = std::string(package),
+        .kind     = std::string(kind),
+        .name     = std::string(name),
+    };
 }
 
-auto read_binary(const std::filesystem::path &path)
+auto read_binary(const std::filesystem::path& path)
     -> std::expected<std::vector<std::uint8_t>, std::string> {
-  auto input = std::ifstream(path, std::ios::binary | std::ios::ate);
-  if (!input)
-    return std::unexpected("cannot open input Wasm module");
-  auto end = input.tellg();
-  if (end < 0)
-    return std::unexpected("cannot determine input Wasm size");
-  auto bytes = std::vector<std::uint8_t>(static_cast<std::size_t>(end));
-  input.seekg(0);
-  if (!bytes.empty()) {
-    input.read(reinterpret_cast<char *>(bytes.data()),
-               static_cast<std::streamsize>(bytes.size()));
-  }
-  if (!input)
-    return std::unexpected("cannot read input Wasm module");
-  return bytes;
+    auto input = std::ifstream(path, std::ios::binary | std::ios::ate);
+    if (! input) return std::unexpected("cannot open input Wasm module");
+    auto end = input.tellg();
+    if (end < 0) return std::unexpected("cannot determine input Wasm size");
+    auto bytes = std::vector<std::uint8_t>(static_cast<std::size_t>(end));
+    input.seekg(0);
+    if (! bytes.empty()) {
+        input.read(reinterpret_cast<char*>(bytes.data()),
+                   static_cast<std::streamsize>(bytes.size()));
+    }
+    if (! input) return std::unexpected("cannot read input Wasm module");
+    return bytes;
 }
 
-auto write_binary(const std::filesystem::path &path,
-                  std::span<const std::uint8_t> bytes)
+auto write_binary(const std::filesystem::path& path, std::span<const std::uint8_t> bytes)
     -> std::expected<void, std::string> {
-  auto output = std::ofstream(path, std::ios::binary | std::ios::trunc);
-  if (!output)
-    return std::unexpected("cannot create output Wasm module");
-  if (!bytes.empty()) {
-    output.write(reinterpret_cast<const char *>(bytes.data()),
-                 static_cast<std::streamsize>(bytes.size()));
-  }
-  if (!output)
-    return std::unexpected("cannot write output Wasm module");
-  return {};
+    auto output = std::ofstream(path, std::ios::binary | std::ios::trunc);
+    if (! output) return std::unexpected("cannot create output Wasm module");
+    if (! bytes.empty()) {
+        output.write(reinterpret_cast<const char*>(bytes.data()),
+                     static_cast<std::streamsize>(bytes.size()));
+    }
+    if (! output) return std::unexpected("cannot write output Wasm module");
+    return {};
 }
 
-auto write_text(const std::filesystem::path &path, std::string_view value)
+auto write_text(const std::filesystem::path& path, std::string_view value)
     -> std::expected<void, std::string> {
-  auto output = std::ofstream(path, std::ios::binary | std::ios::trunc);
-  if (!output)
-    return std::unexpected("cannot create generated text output");
-  output.write(value.data(), static_cast<std::streamsize>(value.size()));
-  if (!output)
-    return std::unexpected("cannot write generated text output");
-  return {};
+    auto output = std::ofstream(path, std::ios::binary | std::ios::trunc);
+    if (! output) return std::unexpected("cannot create generated text output");
+    output.write(value.data(), static_cast<std::streamsize>(value.size()));
+    if (! output) return std::unexpected("cannot write generated text output");
+    return {};
 }
 
 auto js_quote(std::string_view value) -> std::string {
-  constexpr char digits[] = "0123456789abcdef";
-  auto result = std::string{"\""};
-  for (auto byte : value) {
-    auto value_byte = static_cast<unsigned char>(byte);
-    if (byte == '"' || byte == '\\') {
-      result += '\\';
-      result += byte;
-    } else if (byte == '\n') {
-      result += "\\n";
-    } else if (byte == '\r') {
-      result += "\\r";
-    } else if (byte == '\t') {
-      result += "\\t";
-    } else if (value_byte < 0x20) {
-      result += "\\u00";
-      result += digits[value_byte >> 4];
-      result += digits[value_byte & 0x0f];
-    } else {
-      result += byte;
+    constexpr char digits[] = "0123456789abcdef";
+    auto           result   = std::string { "\"" };
+    for (auto byte : value) {
+        auto value_byte = static_cast<unsigned char>(byte);
+        if (byte == '"' || byte == '\\') {
+            result += '\\';
+            result += byte;
+        } else if (byte == '\n') {
+            result += "\\n";
+        } else if (byte == '\r') {
+            result += "\\r";
+        } else if (byte == '\t') {
+            result += "\\t";
+        } else if (value_byte < 0x20) {
+            result += "\\u00";
+            result += digits[value_byte >> 4];
+            result += digits[value_byte & 0x0f];
+        } else {
+            result += byte;
+        }
     }
-  }
-  result += '"';
-  return result;
+    result += '"';
+    return result;
 }
 
 auto js_identifier(std::string_view value) noexcept -> bool {
-  if (value.empty())
-    return false;
-  auto first = static_cast<unsigned char>(value[0]);
-  if (!std::isalpha(first) && value[0] != '_' && value[0] != '$')
-    return false;
-  for (auto index = std::size_t{1}; index < value.size(); ++index) {
-    auto byte = static_cast<unsigned char>(value[index]);
-    if (!std::isalnum(byte) && value[index] != '_' && value[index] != '$')
-      return false;
-  }
-  return true;
+    if (value.empty()) return false;
+    auto first = static_cast<unsigned char>(value[0]);
+    if (! std::isalpha(first) && value[0] != '_' && value[0] != '$') return false;
+    for (auto index = std::size_t { 1 }; index < value.size(); ++index) {
+        auto byte = static_cast<unsigned char>(value[index]);
+        if (! std::isalnum(byte) && value[index] != '_' && value[index] != '$') return false;
+    }
+    return true;
 }
 
 auto js_type(metadata::AbiType type) noexcept -> std::string_view {
-  switch (type) {
-  case metadata::AbiType::Void:
-    return "void";
-  case metadata::AbiType::Bool:
-    return "boolean";
-  case metadata::AbiType::I32:
-  case metadata::AbiType::U32:
-  case metadata::AbiType::F32:
-  case metadata::AbiType::F64:
-    return "number";
-  case metadata::AbiType::String:
-    return "string";
-  case metadata::AbiType::Bytes:
-    return "Uint8Array";
-  case metadata::AbiType::JsValue:
+    switch (type) {
+    case metadata::AbiType::Void: return "void";
+    case metadata::AbiType::Bool: return "boolean";
+    case metadata::AbiType::I32:
+    case metadata::AbiType::U32:
+    case metadata::AbiType::F32:
+    case metadata::AbiType::F64: return "number";
+    case metadata::AbiType::String: return "string";
+    case metadata::AbiType::Bytes: return "Uint8Array";
+    case metadata::AbiType::JsValue: return "unknown";
+    case metadata::AbiType::Promise: return "Promise<unknown>";
+    }
     return "unknown";
-  case metadata::AbiType::Promise:
-    return "Promise<unknown>";
-  }
-  return "unknown";
 }
 
-auto js_result_type(const metadata::BindingRecord &record) -> std::string {
-  auto result = std::string(js_type(record.result));
-  if ((record.flags & metadata::BindingFlag::Optional) != 0)
-    result += " | undefined";
-  return result;
+auto js_result_type(const metadata::BindingRecord& record) -> std::string {
+    auto result = std::string(js_type(record.result));
+    if ((record.flags & metadata::BindingFlag::Optional) != 0) result += " | undefined";
+    return result;
 }
 
-auto write_import_result(metadata::AbiType type, std::string_view pointer)
-    -> std::string {
-  auto view = "new DataView(wasm.memory.buffer)";
-  switch (type) {
-  case metadata::AbiType::Bool:
-    return std::string(view) + ".setUint32(" + std::string(pointer) +
-           ", result ? 1 : 0, true);";
-  case metadata::AbiType::I32:
-    return std::string(view) + ".setInt32(" + std::string(pointer) +
-           ", result, true);";
-  case metadata::AbiType::U32:
-    return std::string(view) + ".setUint32(" + std::string(pointer) +
-           ", result, true);";
-  case metadata::AbiType::F32:
-    return std::string(view) + ".setFloat32(" + std::string(pointer) +
-           ", result, true);";
-  case metadata::AbiType::F64:
-    return std::string(view) + ".setFloat64(" + std::string(pointer) +
-           ", result, true);";
-  case metadata::AbiType::String:
-    return std::string(view) + ".setBigUint64(" + std::string(pointer) +
-           ", packString(String(result)), true);";
-  case metadata::AbiType::Bytes:
-    return std::string(view) + ".setBigUint64(" + std::string(pointer) +
-           ", packBytes(result), true);";
-  case metadata::AbiType::JsValue:
-    return std::string(view) + ".setUint32(" + std::string(pointer) +
-           ", addObject(result), true);";
-  case metadata::AbiType::Promise:
-    return std::string(view) + ".setUint32(" + std::string(pointer) +
-           ", promise(result), true);";
-  case metadata::AbiType::Void:
-    break;
-  }
-  return {};
+auto write_import_result(metadata::AbiType type, std::string_view pointer) -> std::string {
+    auto view = "new DataView(wasm.memory.buffer)";
+    switch (type) {
+    case metadata::AbiType::Bool:
+        return std::string(view) + ".setUint32(" + std::string(pointer) +
+               ", result ? 1 : 0, true);";
+    case metadata::AbiType::I32:
+        return std::string(view) + ".setInt32(" + std::string(pointer) + ", result, true);";
+    case metadata::AbiType::U32:
+        return std::string(view) + ".setUint32(" + std::string(pointer) + ", result, true);";
+    case metadata::AbiType::F32:
+        return std::string(view) + ".setFloat32(" + std::string(pointer) + ", result, true);";
+    case metadata::AbiType::F64:
+        return std::string(view) + ".setFloat64(" + std::string(pointer) + ", result, true);";
+    case metadata::AbiType::String:
+        return std::string(view) + ".setBigUint64(" + std::string(pointer) +
+               ", packString(String(result)), true);";
+    case metadata::AbiType::Bytes:
+        return std::string(view) + ".setBigUint64(" + std::string(pointer) +
+               ", packBytes(result), true);";
+    case metadata::AbiType::JsValue:
+        return std::string(view) + ".setUint32(" + std::string(pointer) +
+               ", addObject(result), true);";
+    case metadata::AbiType::Promise:
+        return std::string(view) + ".setUint32(" + std::string(pointer) +
+               ", promise(result), true);";
+    case metadata::AbiType::Void: break;
+    }
+    return {};
 }
 
-auto generated_javascript(const std::vector<metadata::BindingRecord> &records)
+auto generated_javascript(const std::vector<metadata::BindingRecord>& records)
     -> std::expected<std::string, std::string> {
-  auto output = std::string{
-      "let wasm;\n"
-      "const slab = [undefined, null, true, false];\n"
-      "let slabNext = slab.length;\n"
-      "function addObject(value) { if (slabNext === slab.length) { "
-      "slab.push(value); "
-      "slabNext = slab.length; return slab.length - 1; } const index = "
-      "slabNext; slabNext = "
-      "slab[index]; slab[index] = value; return index; }\n"
-      "function getObject(index) { return slab[index]; }\n"
-      "function dropObject(index) { if (index < 4) return; slab[index] = "
-      "slabNext; slabNext = "
-      "index; }\n"
-      "function utf8(ptr, len) { return new TextDecoder().decode(new "
-      "Uint8Array(wasm.memory.buffer, ptr, len)); }\n"
-      "function bytes(ptr, len) { return new Uint8Array(wasm.memory.buffer, "
-      "ptr, len); }\n"
-      "function promise(value) { return addObject(Promise.resolve(value)); }\n"
-      "function lowerString(value) { const data = new "
-      "TextEncoder().encode(value); const ptr = "
-      "wasm.__rstd_alloc(data.length, 1); bytes(ptr, data.length).set(data); "
-      "return [ptr, "
-      "data.length]; }\n"
-      "function lowerBytes(value) { const data = new Uint8Array(value); const "
-      "ptr = "
-      "wasm.__rstd_alloc(data.length, 1); bytes(ptr, data.length).set(data); "
-      "return [ptr, "
-      "data.length]; }\n"
-      "function packString(value) { const [ptr, len] = lowerString(value); "
-      "return "
-      "(BigInt(len) << 32n) | BigInt(ptr); }\n"
-      "function packBytes(value) { const [ptr, len] = lowerBytes(value); "
-      "return "
-      "(BigInt(len) << 32n) | BigInt(ptr); }\n"
-      "function takeString(value) { const packed = BigInt.asUintN(64, value); "
-      "const ptr = "
-      "Number(packed & 0xffffffffn); const len = Number(packed >> 32n); const "
-      "result = "
-      "utf8(ptr, len); wasm.__rstd_dealloc(ptr, len, 1); return result; }\n"
-      "function takeBytes(value) { const packed = BigInt.asUintN(64, value); "
-      "const ptr = "
-      "Number(packed & 0xffffffffn); const len = Number(packed >> 32n); const "
-      "result = "
-      "bytes(ptr, len).slice(); wasm.__rstd_dealloc(ptr, len, 1); return "
-      "result; }\n"
-      "function takeObject(handle) { const value = getObject(handle); "
-      "dropObject(handle); return "
-      "value; }\n"
-      "function makeImports(bindings) {\n"
-      "  const imports = { rstd: { panic(ptr, len) { throw new Error(utf8(ptr, "
-      "len)); } }, "
-      "wasmto: {\n"
-      "    __wasmto_runtime_clone(handle) { return "
-      "addObject(getObject(handle)); },\n"
-      "    __wasmto_runtime_drop(handle) { dropObject(handle); },\n"
-      "    __wasmto_runtime_promise_subscribe(handle, state) {\n"
-      "      const token = addObject({ active: true });\n"
-      "      Promise.resolve(getObject(handle)).then(\n"
-      "        value => { const entry = getObject(token); if (entry?.active) { "
-      "entry.active = "
-      "false; dropObject(token); wasm.__wasmto_runtime_future_resolve(state, "
-      "addObject(value)); } },\n"
-      "        error => { const entry = getObject(token); if (entry?.active) { "
-      "entry.active = "
-      "false; dropObject(token); wasm.__wasmto_runtime_future_reject(state, "
-      "addObject(error)); } });\n"
-      "      return token;\n"
-      "    },\n"
-      "    __wasmto_runtime_promise_cancel(token) { const entry = "
-      "getObject(token); if "
-      "(entry) entry.active "
-      "= false; dropObject(token); },\n"
-      "    __wasmto_runtime_queue_microtask(task) { queueMicrotask(() => "
-      "wasm.__wasmto_runtime_poll_task(task)); },\n"
-      "    __wasmto_runtime_storage_manager() { return "
-      "addObject(navigator.storage); },\n"
-      "    __wasmto_runtime_storage_get_directory(storage) { return "
-      "promise(getObject(storage).getDirectory()); },\n"
-      "    __wasmto_runtime_handle_kind(handle) { return "
-      "getObject(handle).kind === "
-      "'directory' ? 1 : 0; },\n"
-      "    __wasmto_runtime_handle_name(handle) { return "
-      "packString(String(getObject(handle).name)); },\n"
-      "    __wasmto_runtime_directory_get_directory_handle(directory, ptr, "
-      "len, create) { "
-      "return "
-      "promise(getObject(directory).getDirectoryHandle(utf8(ptr, len), { "
-      "create: Boolean(create) "
-      "})); },\n"
-      "    __wasmto_runtime_directory_get_file_handle(directory, ptr, len, "
-      "create) { "
-      "return "
-      "promise(getObject(directory).getFileHandle(utf8(ptr, len), { create: "
-      "Boolean(create) })); "
-      "},\n"
-      "    __wasmto_runtime_directory_remove_entry(directory, ptr, len, "
-      "recursive) { "
-      "return "
-      "promise(getObject(directory).removeEntry(utf8(ptr, len), { recursive: "
-      "Boolean(recursive) })); },\n"
-      "    __wasmto_runtime_directory_entries(directory) { return "
-      "addObject(getObject(directory).entries()); },\n"
-      "    __wasmto_runtime_file_get_file(file) { return "
-      "promise(getObject(file).getFile()); },\n"
-      "    __wasmto_runtime_file_create_writable(file, keep) { return "
-      "promise(getObject(file).createWritable({ keepExistingData: "
-      "Boolean(keep) })); },\n"
-      "    __wasmto_runtime_file_create_sync_access_handle(file) { const value "
-      "= "
-      "getObject(file); return "
-      "promise(typeof value.createSyncAccessHandle === 'function' ? "
-      "value.createSyncAccessHandle() : Promise.reject(new "
-      "TypeError('FileSystemSyncAccessHandle "
-      "requires a Dedicated Worker'))); },\n"
-      "    __wasmto_runtime_writable_write(stream, ptr, len) { return "
-      "promise(getObject(stream).write(bytes(ptr, len).slice())); },\n"
-      "    __wasmto_runtime_writable_seek(stream, position) { return "
-      "promise(getObject(stream).seek(position)); },\n"
-      "    __wasmto_runtime_writable_truncate(stream, size) { return "
-      "promise(getObject(stream).truncate(size)); },\n"
-      "    __wasmto_runtime_writable_close(stream) { return "
-      "promise(getObject(stream).close()); },\n"
-      "    __wasmto_runtime_file_array_buffer(file) { return "
-      "promise(getObject(file).arrayBuffer()); },\n"
-      "    __wasmto_runtime_sync_get_size(handle) { return "
-      "getObject(handle).getSize(); "
-      "},\n"
-      "    __wasmto_runtime_sync_read(handle, ptr, len, at) { return "
-      "getObject(handle).read(bytes(ptr, len), { at }); },\n"
-      "    __wasmto_runtime_sync_write(handle, ptr, len, at) { return "
-      "getObject(handle).write(bytes(ptr, len), { at }); },\n"
-      "    __wasmto_runtime_sync_truncate(handle, size) { "
-      "getObject(handle).truncate(size); },\n"
-      "    __wasmto_runtime_sync_flush(handle) { getObject(handle).flush(); "
-      "},\n"
-      "    __wasmto_runtime_sync_close(handle) { getObject(handle).close(); }\n"
-      "  } };\n"};
-  for (const auto &record : records) {
-    if (record.kind != metadata::RecordKind::Import)
-      continue;
-    if (!js_identifier(record.js_name)) {
-      return std::unexpected("binding JS name is not a valid identifier");
+    auto output =
+        std::string { "let wasm;\n"
+                      "const slab = [undefined, null, true, false];\n"
+                      "let slabNext = slab.length;\n"
+                      "function addObject(value) { if (slabNext === slab.length) { "
+                      "slab.push(value); "
+                      "slabNext = slab.length; return slab.length - 1; } const index = "
+                      "slabNext; slabNext = "
+                      "slab[index]; slab[index] = value; return index; }\n"
+                      "function getObject(index) { return slab[index]; }\n"
+                      "function dropObject(index) { if (index < 4) return; slab[index] = "
+                      "slabNext; slabNext = "
+                      "index; }\n"
+                      "function utf8(ptr, len) { return new TextDecoder().decode(new "
+                      "Uint8Array(wasm.memory.buffer, ptr, len)); }\n"
+                      "function bytes(ptr, len) { return new Uint8Array(wasm.memory.buffer, "
+                      "ptr, len); }\n"
+                      "function promise(value) { return addObject(Promise.resolve(value)); }\n"
+                      "function lowerString(value) { const data = new "
+                      "TextEncoder().encode(value); const ptr = "
+                      "wasm.__rstd_alloc(data.length, 1); bytes(ptr, data.length).set(data); "
+                      "return [ptr, "
+                      "data.length]; }\n"
+                      "function lowerBytes(value) { const data = new Uint8Array(value); const "
+                      "ptr = "
+                      "wasm.__rstd_alloc(data.length, 1); bytes(ptr, data.length).set(data); "
+                      "return [ptr, "
+                      "data.length]; }\n"
+                      "function packString(value) { const [ptr, len] = lowerString(value); "
+                      "return "
+                      "(BigInt(len) << 32n) | BigInt(ptr); }\n"
+                      "function packBytes(value) { const [ptr, len] = lowerBytes(value); "
+                      "return "
+                      "(BigInt(len) << 32n) | BigInt(ptr); }\n"
+                      "function takeString(value) { const packed = BigInt.asUintN(64, value); "
+                      "const ptr = "
+                      "Number(packed & 0xffffffffn); const len = Number(packed >> 32n); const "
+                      "result = "
+                      "utf8(ptr, len); wasm.__rstd_dealloc(ptr, len, 1); return result; }\n"
+                      "function takeBytes(value) { const packed = BigInt.asUintN(64, value); "
+                      "const ptr = "
+                      "Number(packed & 0xffffffffn); const len = Number(packed >> 32n); const "
+                      "result = "
+                      "bytes(ptr, len).slice(); wasm.__rstd_dealloc(ptr, len, 1); return "
+                      "result; }\n"
+                      "function takeObject(handle) { const value = getObject(handle); "
+                      "dropObject(handle); return "
+                      "value; }\n"
+                      "function makeImports(bindings) {\n"
+                      "  const imports = { rstd: { panic(ptr, len) { throw new Error(utf8(ptr, "
+                      "len)); } }, "
+                      "wasmto: {\n"
+                      "    __wasmto_runtime_clone(handle) { return "
+                      "addObject(getObject(handle)); },\n"
+                      "    __wasmto_runtime_drop(handle) { dropObject(handle); },\n"
+                      "    __wasmto_runtime_promise_subscribe(handle, state) {\n"
+                      "      const token = addObject({ active: true });\n"
+                      "      Promise.resolve(getObject(handle)).then(\n"
+                      "        value => { const entry = getObject(token); if (entry?.active) { "
+                      "entry.active = "
+                      "false; dropObject(token); wasm.__wasmto_runtime_future_resolve(state, "
+                      "addObject(value)); } },\n"
+                      "        error => { const entry = getObject(token); if (entry?.active) { "
+                      "entry.active = "
+                      "false; dropObject(token); wasm.__wasmto_runtime_future_reject(state, "
+                      "addObject(error)); } });\n"
+                      "      return token;\n"
+                      "    },\n"
+                      "    __wasmto_runtime_promise_cancel(token) { const entry = "
+                      "getObject(token); if "
+                      "(entry) entry.active "
+                      "= false; dropObject(token); },\n"
+                      "    __wasmto_runtime_queue_microtask(task) { queueMicrotask(() => "
+                      "wasm.__wasmto_runtime_poll_task(task)); },\n"
+                      "    __wasmto_runtime_storage_manager() { return "
+                      "addObject(navigator.storage); },\n"
+                      "    __wasmto_runtime_storage_get_directory(storage) { return "
+                      "promise(getObject(storage).getDirectory()); },\n"
+                      "    __wasmto_runtime_handle_kind(handle) { return "
+                      "getObject(handle).kind === "
+                      "'directory' ? 1 : 0; },\n"
+                      "    __wasmto_runtime_handle_name(handle) { return "
+                      "packString(String(getObject(handle).name)); },\n"
+                      "    __wasmto_runtime_directory_get_directory_handle(directory, ptr, "
+                      "len, create) { "
+                      "return "
+                      "promise(getObject(directory).getDirectoryHandle(utf8(ptr, len), { "
+                      "create: Boolean(create) "
+                      "})); },\n"
+                      "    __wasmto_runtime_directory_get_file_handle(directory, ptr, len, "
+                      "create) { "
+                      "return "
+                      "promise(getObject(directory).getFileHandle(utf8(ptr, len), { create: "
+                      "Boolean(create) })); "
+                      "},\n"
+                      "    __wasmto_runtime_directory_remove_entry(directory, ptr, len, "
+                      "recursive) { "
+                      "return "
+                      "promise(getObject(directory).removeEntry(utf8(ptr, len), { recursive: "
+                      "Boolean(recursive) })); },\n"
+                      "    __wasmto_runtime_directory_entries(directory) { return "
+                      "addObject(getObject(directory).entries()); },\n"
+                      "    __wasmto_runtime_file_get_file(file) { return "
+                      "promise(getObject(file).getFile()); },\n"
+                      "    __wasmto_runtime_file_create_writable(file, keep) { return "
+                      "promise(getObject(file).createWritable({ keepExistingData: "
+                      "Boolean(keep) })); },\n"
+                      "    __wasmto_runtime_file_create_sync_access_handle(file) { const value "
+                      "= "
+                      "getObject(file); return "
+                      "promise(typeof value.createSyncAccessHandle === 'function' ? "
+                      "value.createSyncAccessHandle() : Promise.reject(new "
+                      "TypeError('FileSystemSyncAccessHandle "
+                      "requires a Dedicated Worker'))); },\n"
+                      "    __wasmto_runtime_writable_write(stream, ptr, len) { return "
+                      "promise(getObject(stream).write(bytes(ptr, len).slice())); },\n"
+                      "    __wasmto_runtime_writable_seek(stream, position) { return "
+                      "promise(getObject(stream).seek(position)); },\n"
+                      "    __wasmto_runtime_writable_truncate(stream, size) { return "
+                      "promise(getObject(stream).truncate(size)); },\n"
+                      "    __wasmto_runtime_writable_close(stream) { return "
+                      "promise(getObject(stream).close()); },\n"
+                      "    __wasmto_runtime_file_array_buffer(file) { return "
+                      "promise(getObject(file).arrayBuffer()); },\n"
+                      "    __wasmto_runtime_sync_get_size(handle) { return "
+                      "getObject(handle).getSize(); "
+                      "},\n"
+                      "    __wasmto_runtime_sync_read(handle, ptr, len, at) { return "
+                      "getObject(handle).read(bytes(ptr, len), { at }); },\n"
+                      "    __wasmto_runtime_sync_write(handle, ptr, len, at) { return "
+                      "getObject(handle).write(bytes(ptr, len), { at }); },\n"
+                      "    __wasmto_runtime_sync_truncate(handle, size) { "
+                      "getObject(handle).truncate(size); },\n"
+                      "    __wasmto_runtime_sync_flush(handle) { getObject(handle).flush(); "
+                      "},\n"
+                      "    __wasmto_runtime_sync_close(handle) { getObject(handle).close(); }\n"
+                      "  } };\n" };
+    for (const auto& record : records) {
+        if (record.kind != metadata::RecordKind::Import) continue;
+        if (! js_identifier(record.js_name)) {
+            return std::unexpected("binding JS name is not a valid identifier");
+        }
+        output += "  imports[" + js_quote(record.js_module) + "] ??= {};\n";
+        output += "  imports[" + js_quote(record.js_module) + "][" + js_quote(record.wasm_symbol) +
+                  "] = (";
+        auto raw_index = std::size_t {};
+        for (auto type : record.arguments) {
+            if (raw_index != 0) output += ", ";
+            output += "raw" + std::to_string(raw_index++);
+            if (type == metadata::AbiType::String || type == metadata::AbiType::Bytes) {
+                output += ", raw" + std::to_string(raw_index++);
+            }
+        }
+        const auto fallible = (record.flags & metadata::BindingFlag::Result) != 0;
+        if (fallible) {
+            if (raw_index != 0) output += ", ";
+            output += "rawResult";
+        }
+        output += ") => {\n";
+        auto method = (record.flags & metadata::BindingFlag::Method) != 0;
+        if (method) {
+            if (record.arguments.empty() || record.arguments[0] != metadata::AbiType::JsValue) {
+                return std::unexpected("method binding requires a JsValue receiver");
+            }
+            output += "    let owner = getObject(raw0);\n";
+        } else {
+            output += "    let owner = bindings;\n";
+            if (! record.js_namespace.empty()) {
+                output += "    owner = owner[" + js_quote(record.js_namespace) + "];\n";
+            }
+            if (! record.js_class.empty()) {
+                output += "    owner = owner[" + js_quote(record.js_class) + "];\n";
+            }
+        }
+        if (fallible) output += "    try {\n  ";
+        output += "    const result = owner[" + js_quote(record.js_name) + "](";
+        raw_index = 0;
+        for (auto index = std::size_t {}; index < record.arguments.size(); ++index) {
+            auto type = record.arguments[index];
+            if (method && index == 0) {
+                ++raw_index;
+                continue;
+            }
+            if ((method ? index > 1 : index != 0)) output += ", ";
+            if (type == metadata::AbiType::String) {
+                output += "utf8(raw" + std::to_string(raw_index) + ", raw" +
+                          std::to_string(raw_index + 1) + ")";
+                raw_index += 2;
+            } else if (type == metadata::AbiType::Bytes) {
+                output += "bytes(raw" + std::to_string(raw_index) + ", raw" +
+                          std::to_string(raw_index + 1) + ").slice()";
+                raw_index += 2;
+            } else if (type == metadata::AbiType::JsValue || type == metadata::AbiType::Promise) {
+                output += "getObject(raw" + std::to_string(raw_index++) + ")";
+            } else if (type == metadata::AbiType::Bool) {
+                output += "Boolean(raw" + std::to_string(raw_index++) + ")";
+            } else {
+                output += "raw" + std::to_string(raw_index++);
+            }
+        }
+        output += ");\n";
+        if (fallible) {
+            auto write = write_import_result(record.result, "rawResult");
+            if (write.empty()) return std::unexpected("fallible void imports are unsupported");
+            output += "      " + write +
+                      "\n      return 0;\n"
+                      "    } catch (error) {\n      return addObject(error);\n    }\n";
+        } else if (record.result == metadata::AbiType::Void)
+            output += "    return;\n";
+        else if (record.result == metadata::AbiType::Bool)
+            output += "    return result ? 1 : 0;\n";
+        else if (record.result == metadata::AbiType::JsValue) {
+            if ((record.flags & metadata::BindingFlag::Optional) != 0)
+                output += "    return result == null ? 0 : addObject(result);\n";
+            else
+                output += "    return addObject(result);\n";
+        } else if (record.result == metadata::AbiType::Promise)
+            output += "    return promise(result);\n";
+        else if (record.result == metadata::AbiType::String)
+            output += "    return packString(String(result));\n";
+        else if (record.result == metadata::AbiType::Bytes)
+            output += "    return packBytes(result);\n";
+        else
+            output += "    return result;\n";
+        output += "  };\n";
     }
-    output += "  imports[" + js_quote(record.js_module) + "] ??= {};\n";
-    output += "  imports[" + js_quote(record.js_module) + "][" +
-              js_quote(record.wasm_symbol) + "] = (";
-    auto raw_index = std::size_t{};
-    for (auto type : record.arguments) {
-      if (raw_index != 0)
-        output += ", ";
-      output += "raw" + std::to_string(raw_index++);
-      if (type == metadata::AbiType::String ||
-          type == metadata::AbiType::Bytes) {
-        output += ", raw" + std::to_string(raw_index++);
-      }
+    output += "  return imports;\n"
+              "}\n"
+              "export async function init(input, bindings = {}) {\n"
+              "  if (input instanceof Response) input = await input.arrayBuffer();\n"
+              "  if (typeof input === 'string' || input instanceof URL) input = await "
+              "(await fetch(input)).arrayBuffer();\n"
+              "  const result = await WebAssembly.instantiate(input, "
+              "makeImports(bindings));\n"
+              "  wasm = result.instance ? result.instance.exports : result.exports;\n"
+              "  if (wasm.__wasm_call_ctors) wasm.__wasm_call_ctors();\n"
+              "  return wasm;\n"
+              "}\n";
+    for (const auto& record : records) {
+        if (record.kind != metadata::RecordKind::Export) continue;
+        if (! js_identifier(record.js_name)) {
+            return std::unexpected("binding export name is not a valid JavaScript identifier");
+        }
+        output += "export function " + record.js_name + "(";
+        for (auto index = std::size_t {}; index < record.arguments.size(); ++index) {
+            if (index != 0) output += ", ";
+            output += "arg" + std::to_string(index);
+        }
+        output += ") {\n";
+        for (auto index = std::size_t {}; index < record.arguments.size(); ++index) {
+            auto type = record.arguments[index];
+            if (type == metadata::AbiType::String || type == metadata::AbiType::Bytes) {
+                output += "  const raw" + std::to_string(index) + " = " +
+                          (type == metadata::AbiType::String ? "lowerString" : "lowerBytes") +
+                          "(arg" + std::to_string(index) + ");\n";
+            } else if (type == metadata::AbiType::JsValue || type == metadata::AbiType::Promise) {
+                output += "  const raw" + std::to_string(index) + " = addObject(arg" +
+                          std::to_string(index) + ");\n";
+            }
+        }
+        output += "  try {\n    const result = wasm[" + js_quote(record.wasm_symbol) + "](";
+        for (auto index = std::size_t {}; index < record.arguments.size(); ++index) {
+            if (index != 0) output += ", ";
+            auto type = record.arguments[index];
+            if (type == metadata::AbiType::String || type == metadata::AbiType::Bytes) {
+                output +=
+                    "raw" + std::to_string(index) + "[0], raw" + std::to_string(index) + "[1]";
+            } else if (type == metadata::AbiType::JsValue || type == metadata::AbiType::Promise) {
+                output += "raw" + std::to_string(index);
+            } else {
+                if (type == metadata::AbiType::Bool) output += "+";
+                output += "arg" + std::to_string(index);
+            }
+        }
+        output += ");\n";
+        if (record.result == metadata::AbiType::Void)
+            output += "    return;\n";
+        else if (record.result == metadata::AbiType::Bool)
+            output += "    return Boolean(result);\n";
+        else if (record.result == metadata::AbiType::String)
+            output += "    return takeString(result);\n";
+        else if (record.result == metadata::AbiType::Bytes)
+            output += "    return takeBytes(result);\n";
+        else if (record.result == metadata::AbiType::JsValue ||
+                 record.result == metadata::AbiType::Promise) {
+            if ((record.flags & metadata::BindingFlag::Optional) != 0)
+                output += "    return result === 0 ? undefined : takeObject(result);\n";
+            else
+                output += "    return takeObject(result);\n";
+        } else
+            output += "    return result;\n";
+        output += "  } finally {\n";
+        for (auto index = std::size_t {}; index < record.arguments.size(); ++index) {
+            auto type = record.arguments[index];
+            if (type == metadata::AbiType::String || type == metadata::AbiType::Bytes) {
+                output += "    wasm.__rstd_dealloc(raw" + std::to_string(index) + "[0], raw" +
+                          std::to_string(index) + "[1], 1);\n";
+            }
+        }
+        output += "  }\n}\n";
     }
-    const auto fallible = (record.flags & metadata::BindingFlag::Result) != 0;
-    if (fallible) {
-      if (raw_index != 0)
-        output += ", ";
-      output += "rawResult";
-    }
-    output += ") => {\n";
-    auto method = (record.flags & metadata::BindingFlag::Method) != 0;
-    if (method) {
-      if (record.arguments.empty() ||
-          record.arguments[0] != metadata::AbiType::JsValue) {
-        return std::unexpected("method binding requires a JsValue receiver");
-      }
-      output += "    let owner = getObject(raw0);\n";
-    } else {
-      output += "    let owner = bindings;\n";
-      if (!record.js_namespace.empty()) {
-        output += "    owner = owner[" + js_quote(record.js_namespace) + "];\n";
-      }
-      if (!record.js_class.empty()) {
-        output += "    owner = owner[" + js_quote(record.js_class) + "];\n";
-      }
-    }
-    if (fallible)
-      output += "    try {\n  ";
-    output += "    const result = owner[" + js_quote(record.js_name) + "](";
-    raw_index = 0;
-    for (auto index = std::size_t{}; index < record.arguments.size(); ++index) {
-      auto type = record.arguments[index];
-      if (method && index == 0) {
-        ++raw_index;
-        continue;
-      }
-      if ((method ? index > 1 : index != 0))
-        output += ", ";
-      if (type == metadata::AbiType::String) {
-        output += "utf8(raw" + std::to_string(raw_index) + ", raw" +
-                  std::to_string(raw_index + 1) + ")";
-        raw_index += 2;
-      } else if (type == metadata::AbiType::Bytes) {
-        output += "bytes(raw" + std::to_string(raw_index) + ", raw" +
-                  std::to_string(raw_index + 1) + ").slice()";
-        raw_index += 2;
-      } else if (type == metadata::AbiType::JsValue ||
-                 type == metadata::AbiType::Promise) {
-        output += "getObject(raw" + std::to_string(raw_index++) + ")";
-      } else if (type == metadata::AbiType::Bool) {
-        output += "Boolean(raw" + std::to_string(raw_index++) + ")";
-      } else {
-        output += "raw" + std::to_string(raw_index++);
-      }
-    }
-    output += ");\n";
-    if (fallible) {
-      auto write = write_import_result(record.result, "rawResult");
-      if (write.empty())
-        return std::unexpected("fallible void imports are unsupported");
-      output +=
-          "      " + write +
-          "\n      return 0;\n"
-          "    } catch (error) {\n      return addObject(error);\n    }\n";
-    } else if (record.result == metadata::AbiType::Void)
-      output += "    return;\n";
-    else if (record.result == metadata::AbiType::Bool)
-      output += "    return result ? 1 : 0;\n";
-    else if (record.result == metadata::AbiType::JsValue) {
-      if ((record.flags & metadata::BindingFlag::Optional) != 0)
-        output += "    return result == null ? 0 : addObject(result);\n";
-      else
-        output += "    return addObject(result);\n";
-    } else if (record.result == metadata::AbiType::Promise)
-      output += "    return promise(result);\n";
-    else if (record.result == metadata::AbiType::String)
-      output += "    return packString(String(result));\n";
-    else if (record.result == metadata::AbiType::Bytes)
-      output += "    return packBytes(result);\n";
-    else
-      output += "    return result;\n";
-    output += "  };\n";
-  }
-  output +=
-      "  return imports;\n"
-      "}\n"
-      "export async function init(input, bindings = {}) {\n"
-      "  if (input instanceof Response) input = await input.arrayBuffer();\n"
-      "  if (typeof input === 'string' || input instanceof URL) input = await "
-      "(await fetch(input)).arrayBuffer();\n"
-      "  const result = await WebAssembly.instantiate(input, "
-      "makeImports(bindings));\n"
-      "  wasm = result.instance ? result.instance.exports : result.exports;\n"
-      "  if (wasm.__wasm_call_ctors) wasm.__wasm_call_ctors();\n"
-      "  return wasm;\n"
-      "}\n";
-  for (const auto &record : records) {
-    if (record.kind != metadata::RecordKind::Export)
-      continue;
-    if (!js_identifier(record.js_name)) {
-      return std::unexpected(
-          "binding export name is not a valid JavaScript identifier");
-    }
-    output += "export function " + record.js_name + "(";
-    for (auto index = std::size_t{}; index < record.arguments.size(); ++index) {
-      if (index != 0)
-        output += ", ";
-      output += "arg" + std::to_string(index);
-    }
-    output += ") {\n";
-    for (auto index = std::size_t{}; index < record.arguments.size(); ++index) {
-      auto type = record.arguments[index];
-      if (type == metadata::AbiType::String ||
-          type == metadata::AbiType::Bytes) {
-        output +=
-            "  const raw" + std::to_string(index) + " = " +
-            (type == metadata::AbiType::String ? "lowerString" : "lowerBytes") +
-            "(arg" + std::to_string(index) + ");\n";
-      } else if (type == metadata::AbiType::JsValue ||
-                 type == metadata::AbiType::Promise) {
-        output += "  const raw" + std::to_string(index) + " = addObject(arg" +
-                  std::to_string(index) + ");\n";
-      }
-    }
-    output += "  try {\n    const result = wasm[" +
-              js_quote(record.wasm_symbol) + "](";
-    for (auto index = std::size_t{}; index < record.arguments.size(); ++index) {
-      if (index != 0)
-        output += ", ";
-      auto type = record.arguments[index];
-      if (type == metadata::AbiType::String ||
-          type == metadata::AbiType::Bytes) {
-        output += "raw" + std::to_string(index) + "[0], raw" +
-                  std::to_string(index) + "[1]";
-      } else if (type == metadata::AbiType::JsValue ||
-                 type == metadata::AbiType::Promise) {
-        output += "raw" + std::to_string(index);
-      } else {
-        if (type == metadata::AbiType::Bool)
-          output += "+";
-        output += "arg" + std::to_string(index);
-      }
-    }
-    output += ");\n";
-    if (record.result == metadata::AbiType::Void)
-      output += "    return;\n";
-    else if (record.result == metadata::AbiType::Bool)
-      output += "    return Boolean(result);\n";
-    else if (record.result == metadata::AbiType::String)
-      output += "    return takeString(result);\n";
-    else if (record.result == metadata::AbiType::Bytes)
-      output += "    return takeBytes(result);\n";
-    else if (record.result == metadata::AbiType::JsValue ||
-             record.result == metadata::AbiType::Promise) {
-      if ((record.flags & metadata::BindingFlag::Optional) != 0)
-        output += "    return result === 0 ? undefined : takeObject(result);\n";
-      else
-        output += "    return takeObject(result);\n";
-    } else
-      output += "    return result;\n";
-    output += "  } finally {\n";
-    for (auto index = std::size_t{}; index < record.arguments.size(); ++index) {
-      auto type = record.arguments[index];
-      if (type == metadata::AbiType::String ||
-          type == metadata::AbiType::Bytes) {
-        output += "    wasm.__rstd_dealloc(raw" + std::to_string(index) +
-                  "[0], raw" + std::to_string(index) + "[1], 1);\n";
-      }
-    }
-    output += "  }\n}\n";
-  }
-  return output;
+    return output;
 }
 
-auto generated_typescript(const std::vector<metadata::BindingRecord> &records)
-    -> std::string {
-  auto output =
-      std::string{"export type BindingImports = Record<string, unknown>;\n"
-                  "export declare function init(input: Response | URL | string "
-                  "| BufferSource | "
-                  "WebAssembly.Module, bindings?: BindingImports): "
-                  "Promise<WebAssembly.Exports>;\n"};
-  for (const auto &record : records) {
-    if (record.kind != metadata::RecordKind::Export)
-      continue;
-    output += "export declare function " + record.js_name + "(";
-    for (auto index = std::size_t{}; index < record.arguments.size(); ++index) {
-      if (index != 0)
-        output += ", ";
-      output += "arg" + std::to_string(index) + ": " +
-                std::string(js_type(record.arguments[index]));
+auto generated_typescript(const std::vector<metadata::BindingRecord>& records) -> std::string {
+    auto output = std::string { "export type BindingImports = Record<string, unknown>;\n"
+                                "export declare function init(input: Response | URL | string "
+                                "| BufferSource | "
+                                "WebAssembly.Module, bindings?: BindingImports): "
+                                "Promise<WebAssembly.Exports>;\n" };
+    for (const auto& record : records) {
+        if (record.kind != metadata::RecordKind::Export) continue;
+        output += "export declare function " + record.js_name + "(";
+        for (auto index = std::size_t {}; index < record.arguments.size(); ++index) {
+            if (index != 0) output += ", ";
+            output += "arg" + std::to_string(index) + ": " +
+                      std::string(js_type(record.arguments[index]));
+        }
+        output += "): " + js_result_type(record) + ";\n";
     }
-    output += "): " + js_result_type(record) + ";\n";
-  }
-  return output;
+    return output;
 }
 
-auto response_json(std::string_view wasm_name, std::string_view js_name,
+auto response_json(std::string_view wasm_name,
+                   std::string_view js_name,
                    std::string_view types_name) -> std::string {
-  return "{\n  \"protocol\": 1,\n  \"files\": [\n"
-         "    { \"path\": " +
-         js_quote(wasm_name) +
-         ", \"role\": \"runtime\", \"content-type\": \"application/wasm\", "
-         "\"primary\": true, \"publish\": true },\n"
-         "    { \"path\": " +
-         js_quote(js_name) +
-         ", \"role\": \"javascript-module\", \"content-type\": "
-         "\"text/javascript\", \"primary\": false, \"publish\": true },\n"
-         "    { \"path\": " +
-         js_quote(types_name) +
-         ", \"role\": \"typescript-declaration\", \"content-type\": "
-         "\"text/typescript\", \"primary\": false, \"publish\": true }\n"
-         "  ]\n}\n";
+    return "{\n  \"protocol\": 1,\n  \"files\": [\n"
+           "    { \"path\": " +
+           js_quote(wasm_name) +
+           ", \"role\": \"runtime\", \"content-type\": \"application/wasm\", "
+           "\"primary\": true, \"publish\": true },\n"
+           "    { \"path\": " +
+           js_quote(js_name) +
+           ", \"role\": \"javascript-module\", \"content-type\": "
+           "\"text/javascript\", \"primary\": false, \"publish\": true },\n"
+           "    { \"path\": " +
+           js_quote(types_name) +
+           ", \"role\": \"typescript-declaration\", \"content-type\": "
+           "\"text/typescript\", \"primary\": false, \"publish\": true }\n"
+           "  ]\n}\n";
 }
 
-auto run(const Options &options) -> std::expected<void, std::string> {
-  auto bytes = read_binary(options.input);
-  if (!bytes)
-    return std::unexpected(std::move(bytes.error()));
-  auto module = bindgen::parse_module(*bytes);
-  if (!module) {
-    return std::unexpected("cannot parse Wasm at byte " +
-                           std::to_string(module.error().offset) + ": " +
-                           module.error().message);
-  }
-  auto records = metadata::decode(module->metadata);
-  if (!records) {
-    return std::unexpected("cannot decode wasmto metadata at byte " +
-                           std::to_string(records.error().offset) + ": " +
-                           records.error().message);
-  }
-  auto validated = bindgen::validate_bindings(*module, std::move(*records));
-  if (!validated)
-    return std::unexpected(std::move(validated.error().message));
-  auto final_wasm = bindgen::strip_binding_metadata(*bytes);
-  if (!final_wasm) {
-    return std::unexpected("cannot remove wasmto metadata at byte " +
-                           std::to_string(final_wasm.error().offset) + ": " +
-                           final_wasm.error().message);
-  }
-  auto javascript = generated_javascript(*validated);
-  if (!javascript)
-    return std::unexpected(std::move(javascript.error()));
-  auto typescript = generated_typescript(*validated);
+auto run(const Options& options) -> std::expected<void, std::string> {
+    auto bytes = read_binary(options.input);
+    if (! bytes) return std::unexpected(std::move(bytes.error()));
+    auto module = bindgen::parse_module(*bytes);
+    if (! module) {
+        return std::unexpected("cannot parse Wasm at byte " +
+                               std::to_string(module.error().offset) + ": " +
+                               module.error().message);
+    }
+    auto records = metadata::decode(module->metadata);
+    if (! records) {
+        return std::unexpected("cannot decode wasmto metadata at byte " +
+                               std::to_string(records.error().offset) + ": " +
+                               records.error().message);
+    }
+    auto validated = bindgen::validate_bindings(*module, std::move(*records));
+    if (! validated) return std::unexpected(std::move(validated.error().message));
+    auto final_wasm = bindgen::strip_binding_metadata(*bytes);
+    if (! final_wasm) {
+        return std::unexpected("cannot remove wasmto metadata at byte " +
+                               std::to_string(final_wasm.error().offset) + ": " +
+                               final_wasm.error().message);
+    }
+    auto javascript = generated_javascript(*validated);
+    if (! javascript) return std::unexpected(std::move(javascript.error()));
+    auto typescript = generated_typescript(*validated);
 
-  auto wasm_name = options.name + ".wasm";
-  auto js_name = options.name + ".js";
-  auto types_name = options.name + ".d.ts";
-  auto written = write_binary(options.output / wasm_name, *final_wasm);
-  if (!written)
-    return written;
-  written = write_text(options.output / js_name, *javascript);
-  if (!written)
-    return written;
-  written = write_text(options.output / types_name, typescript);
-  if (!written)
-    return written;
-  return write_text(options.response,
-                    response_json(wasm_name, js_name, types_name));
+    auto wasm_name  = options.name + ".wasm";
+    auto js_name    = options.name + ".js";
+    auto types_name = options.name + ".d.ts";
+    auto written    = write_binary(options.output / wasm_name, *final_wasm);
+    if (! written) return written;
+    written = write_text(options.output / js_name, *javascript);
+    if (! written) return written;
+    written = write_text(options.output / types_name, typescript);
+    if (! written) return written;
+    return write_text(options.response, response_json(wasm_name, js_name, types_name));
 }
 
-auto main(int argc, char **argv) -> int {
-  auto options = parse_options(argc, argv);
-  if (!options) {
-    std::fprintf(stderr, "wasmto-bindgen: %s\n", options.error().c_str());
-    return 2;
-  }
-  auto result = run(*options);
-  if (!result) {
-    std::fprintf(stderr, "wasmto-bindgen: %s\n", result.error().c_str());
-    return 1;
-  }
-  return 0;
+auto main(int argc, char** argv) -> int {
+    auto options = parse_options(argc, argv);
+    if (! options) {
+        std::fprintf(stderr, "wasmto-bindgen: %s\n", options.error().c_str());
+        return 2;
+    }
+    auto result = run(*options);
+    if (! result) {
+        std::fprintf(stderr, "wasmto-bindgen: %s\n", result.error().c_str());
+        return 1;
+    }
+    return 0;
 }
