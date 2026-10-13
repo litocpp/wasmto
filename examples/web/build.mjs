@@ -95,7 +95,7 @@ try {
       requireValue(files.length === 1, `Missing or duplicate ${role} for ${example.id}`);
       copy(files[0].path, `${example.id}/${example.target}.${extension}`);
     }
-    for (const file of ["index.html", "app.js", "worker.js", "style.css"])
+    for (const file of ["index.html", "app.js", "style.css", ...(example.worker === false ? [] : ["worker.js"])])
       requireValue(destinations.has(`${example.id}/${file}`), `Missing frontend entry ${example.id}/${file}`);
   }
   fs.writeFileSync(path.join(staging, ".nojekyll"), "");

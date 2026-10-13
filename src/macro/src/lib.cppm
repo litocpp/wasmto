@@ -108,29 +108,31 @@ auto classify_type(std::string value) -> std::optional<metadata::AbiType> {
     for (auto byte : value) {
         if (! std::isspace(static_cast<unsigned char>(byte))) compact += byte;
     }
-    if (compact == "void" || compact == "empty" || compact == "rstd::empty")
-        return metadata::AbiType::Void;
-    if (compact.find("Promise<") != std::string::npos) return metadata::AbiType::Promise;
-    if (compact.find("JsValue") != std::string::npos) return metadata::AbiType::JsValue;
-    if (compact.find("String") != std::string::npos ||
-        compact.find("ref<str>") != std::string::npos)
-        return metadata::AbiType::String;
-    if (compact.find("Vec<byte>") != std::string::npos ||
-        compact.find("Vec<u8>") != std::string::npos ||
-        compact.find("slice<byte>") != std::string::npos ||
-        compact.find("slice<u8>") != std::string::npos)
+    for (auto scope : { std::string_view("rstd::"), std::string_view("wasmto::") }) {
+        for (auto position = compact.find(scope); position != std::string::npos;
+             position      = compact.find(scope))
+            compact.erase(position, scope.size());
+    }
+    if (compact.starts_with("const")) compact.erase(0, 5);
+    while (compact.ends_with('&')) compact.pop_back();
+    if (compact == "BorrowedBytes") return metadata::AbiType::BorrowedBytes;
+    if (compact == "mut_ref<byte[]>" || compact == "mut_ref<u8[]>")
+        return metadata::AbiType::MutableBytes;
+    if (compact == "slice<f32>") return metadata::AbiType::F32Slice;
+    if (compact == "slice<u32>") return metadata::AbiType::U32Slice;
+    if (compact == "void" || compact == "empty") return metadata::AbiType::Void;
+    if (compact.starts_with("Promise<")) return metadata::AbiType::Promise;
+    if (compact == "JsValue") return metadata::AbiType::JsValue;
+    if (compact == "String" || compact == "ref<str>") return metadata::AbiType::String;
+    if (compact == "Vec<byte>" || compact == "Vec<u8>" || compact == "slice<byte>" ||
+        compact == "slice<u8>")
         return metadata::AbiType::Bytes;
-    if (compact.find("double") != std::string::npos || has_word(value, "f64"))
-        return metadata::AbiType::F64;
-    if (compact.find("float") != std::string::npos || has_word(value, "f32"))
-        return metadata::AbiType::F32;
-    if (compact.find("bool") != std::string::npos) return metadata::AbiType::Bool;
-    if (compact.find("uint32_t") != std::string::npos || compact.find("u32") != std::string::npos ||
-        compact.find("unsignedint") != std::string::npos)
+    if (compact == "double" || compact == "f64") return metadata::AbiType::F64;
+    if (compact == "float" || compact == "f32") return metadata::AbiType::F32;
+    if (compact == "bool") return metadata::AbiType::Bool;
+    if (compact == "uint32_t" || compact == "u32" || compact == "unsignedint")
         return metadata::AbiType::U32;
-    if (compact.find("int32_t") != std::string::npos || compact.find("i32") != std::string::npos ||
-        compact.find("int") != std::string::npos)
-        return metadata::AbiType::I32;
+    if (compact == "int32_t" || compact == "i32" || compact == "int") return metadata::AbiType::I32;
     return std::nullopt;
 }
 
@@ -145,9 +147,12 @@ auto compact_type(std::string_view value) -> std::string {
 auto wrapped_argument(std::string_view value, std::string_view wrapper)
     -> std::optional<std::string> {
     auto compact  = compact_type(value);
-    auto position = compact.find(wrapper);
+    auto position = compact.find('<');
     if (position == std::string::npos) return std::nullopt;
-    position += wrapper.size();
+    auto outer = compact.substr(0, position);
+    auto scope = outer.rfind("::");
+    if ((scope == std::string::npos ? outer : outer.substr(scope + 2)) != wrapper)
+        return std::nullopt;
     if (position == compact.size() || compact[position] != '<') return std::nullopt;
     auto start = ++position;
     auto depth = std::size_t {};
@@ -267,9 +272,15 @@ auto parse_declaration(pmacro::TokenStream item) -> std::optional<Declaration> {
         }
         result_value_type = std::move(*inner);
         result_fallible   = true;
+        if (auto optional = wrapped_argument(result_value_type, "Option")) {
+            result_value_type = std::move(*optional);
+            result_optional   = true;
+        }
     }
     auto result = classify_type(result_value_type);
     if (! result) return std::nullopt;
+    if (result_optional && *result == metadata::AbiType::String)
+        *result = metadata::AbiType::NullableString;
 
     auto parameters    = std::vector<Declaration::Parameter> {};
     auto segment       = std::string {};
@@ -347,7 +358,8 @@ auto rstd_number(std::string_view value_type) -> bool {
 
 auto raw_value_type(metadata::AbiType abi, std::string_view value_type) -> std::string {
     if (abi == metadata::AbiType::Void) return "void";
-    if (abi == metadata::AbiType::String || abi == metadata::AbiType::Bytes)
+    if (abi == metadata::AbiType::String || abi == metadata::AbiType::NullableString ||
+        abi == metadata::AbiType::Bytes)
         return "rstd::uint64_t";
     if (abi == metadata::AbiType::JsValue || abi == metadata::AbiType::Promise)
         return "rstd::uint32_t";
@@ -377,7 +389,7 @@ void append_raw_parameters(std::string& output, const Declaration& declaration) 
             first = false;
         };
         if (parameter.abi == metadata::AbiType::String ||
-            parameter.abi == metadata::AbiType::Bytes) {
+            metadata::buffer_argument(parameter.abi)) {
             append_separator();
             output += "rstd::uint32_t __arg" + std::to_string(index) + "_ptr";
             append_separator();
@@ -406,7 +418,7 @@ auto import_argument(const Declaration::Parameter& parameter, std::size_t index)
         return "static_cast<rstd::uint32_t>(reinterpret_cast<rstd::uintptr_t>(" + view +
                ".as_bytes().as_raw_ptr()))," + view + ".len().to_primitive()";
     }
-    if (parameter.abi == metadata::AbiType::Bytes) {
+    if (metadata::buffer_argument(parameter.abi)) {
         auto view = parameter.type.find("Vec<") != std::string::npos
                         ? parameter.name + ".as_slice()"
                         : parameter.name;
@@ -430,7 +442,7 @@ auto export_argument(const Declaration::Parameter& parameter, std::size_t index)
                    ? "rstd::String::make(" + borrowed + ")"
                    : borrowed;
     }
-    if (parameter.abi == metadata::AbiType::Bytes) {
+    if (metadata::buffer_argument(parameter.abi)) {
         auto borrowed = "rstd::slice<byte>::from_raw_parts(reinterpret_cast<const byte*>("
                         "static_cast<rstd::uintptr_t>(__arg" +
                         position + "_ptr)),rstd::usize(__arg" + position + "_len))";
@@ -465,7 +477,8 @@ auto raw_call(std::string_view   name,
 }
 
 auto lifted_result(const Declaration& declaration, std::string_view value) -> std::string {
-    if (declaration.result == metadata::AbiType::String)
+    if ((declaration.result == metadata::AbiType::String ||
+         declaration.result == metadata::AbiType::NullableString))
         return "wasmto::abi::take_utf8(" + std::string(value) + ")";
     if (declaration.result == metadata::AbiType::Bytes)
         return "wasmto::abi::take_bytes(" + std::string(value) + ")";
@@ -480,15 +493,28 @@ auto lifted_result(const Declaration& declaration, std::string_view value) -> st
 
 auto import_body(const Declaration& declaration, std::string_view raw_name) -> std::string {
     if (declaration.result_fallible) {
+        if (declaration.result == metadata::AbiType::Void) {
+            auto pointer = "static_cast<rstd::uint32_t>(reinterpret_cast<rstd::uintptr_t>(rstd::"
+                           "addressof(__result)))";
+            return "{rstd::uint32_t __result{};auto __error=" +
+                   raw_call(raw_name, declaration, true, pointer) +
+                   ";if(__error!=0)return "
+                   "Err(wasmto::JsError(wasmto::JsValue::from_raw(rstd::u32(__error))));return "
+                   "Ok(rstd::empty{});}";
+        }
         auto storage = raw_value_type(declaration.result, declaration.result_value_type);
         auto pointer = "static_cast<rstd::uint32_t>(reinterpret_cast<rstd::uintptr_t>("
                        "rstd::addressof(__result)))";
         auto call    = raw_call(raw_name, declaration, true, pointer);
         return "{" + storage + " __result{};auto __error=" + call +
                ";if(__error!=0)return "
-               "Err(JsError(JsValue::from_raw(rstd::u32(__error))));"
-               "return Ok(" +
-               lifted_result(declaration, "__result") + ");}";
+               "Err(wasmto::JsError(wasmto::JsValue::from_raw(rstd::u32(__error))));" +
+               (declaration.result_optional
+                    ? "if(__result==0)return Ok(rstd::Option<" + declaration.result_value_type +
+                          ">{});return Ok(Some("
+                    : "return Ok(") +
+               lifted_result(declaration, "__result") +
+               (declaration.result_optional ? "));}" : ");}");
     }
     auto call = raw_call(raw_name, declaration, true);
     if (declaration.result_optional) {
@@ -496,7 +522,8 @@ auto import_body(const Declaration& declaration, std::string_view raw_name) -> s
                lifted_result(declaration, "__result") + ");}";
     }
     if (declaration.result == metadata::AbiType::Void) return "{" + call + ";}";
-    if (declaration.result == metadata::AbiType::String)
+    if ((declaration.result == metadata::AbiType::String ||
+         declaration.result == metadata::AbiType::NullableString))
         return "{return wasmto::abi::take_utf8(" + call + ");}";
     if (declaration.result == metadata::AbiType::Bytes)
         return "{return wasmto::abi::take_bytes(" + call + ");}";
@@ -516,7 +543,8 @@ auto export_body(const Declaration& declaration) -> std::string {
                ";if(__result.is_none())return 0;return "
                "rstd::move(*__result).into_raw().to_primitive();}";
     }
-    if (declaration.result == metadata::AbiType::String) {
+    if ((declaration.result == metadata::AbiType::String ||
+         declaration.result == metadata::AbiType::NullableString)) {
         auto view = declaration.result_type.find("String") != std::string::npos
                         ? "__result.as_str()"
                         : "__result";
@@ -576,10 +604,21 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context& context) noexcept
                           input.item_span,
                           "wasmto Result lowering is currently supported only for imports");
     }
-    if (declaration->result_optional && declaration->result != metadata::AbiType::JsValue) {
+    if (declaration->result_optional && declaration->result != metadata::AbiType::JsValue &&
+        declaration->result != metadata::AbiType::NullableString) {
         return emit_error(
             context, input.item_span, "wasmto Option lowering currently requires Option<JsValue>");
     }
+    for (const auto& parameter : declaration->parameters) {
+        if (metadata::borrowed_buffer(parameter.abi) &&
+            (! is_import || has_word(arguments, "async") ||
+             declaration->result == metadata::AbiType::Promise))
+            return emit_error(
+                context, input.item_span, "borrowed buffers require synchronous imports");
+    }
+    if (metadata::borrowed_buffer(declaration->result) ||
+        (! is_import && declaration->result == metadata::AbiType::NullableString))
+        return emit_error(context, input.item_span, "unsupported borrowed or nullable result ABI");
     auto js_name      = quoted_call(arguments, "js_name");
     auto module       = quoted_call(arguments, "js_module");
     auto js_class     = quoted_call(arguments, "js_class");
@@ -598,6 +637,7 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context& context) noexcept
         .kind  = is_import ? metadata::RecordKind::Import : metadata::RecordKind::Export,
         .flags = static_cast<std::uint8_t>(
             (has_word(arguments, "method") ? metadata::BindingFlag::Method : 0) |
+            (has_word(arguments, "getter") ? metadata::BindingFlag::Getter : 0) |
             (declaration->result_optional ? metadata::BindingFlag::Optional : 0) |
             (declaration->result_fallible ? metadata::BindingFlag::Result : 0)),
         .producer     = "wasmto-macro@0.1.0",

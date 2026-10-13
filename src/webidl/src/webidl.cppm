@@ -11,23 +11,42 @@ module;
 #include <string_view>
 #include <utility>
 #include <vector>
+#include <map>
+#include <set>
+#include <functional>
 
 export module wasmto.webidl.core;
 
 export namespace wasmto::webidl
 {
 
+struct SourceLocation {
+    std::string source;
+    std::size_t offset {};
+};
+
 struct Error {
     std::size_t offset {};
     std::string message;
+    std::string source;
 };
 
 struct Type {
-    std::string       name;
-    std::vector<Type> arguments;
-    bool              nullable {};
+    std::string              name;
+    std::vector<Type>        arguments;
+    bool                     nullable {};
+    std::vector<std::string> attributes;
+    SourceLocation           location;
 
     auto canonical() const -> std::string {
+        if (name == "union") {
+            auto result = std::string("(");
+            for (std::size_t i = 0; i < arguments.size(); ++i) {
+                if (i) result += " or ";
+                result += arguments[i].canonical();
+            }
+            return result + ")" + (nullable ? "?" : "");
+        }
         auto result = name;
         if (! arguments.empty()) {
             result += '<';
@@ -43,10 +62,11 @@ struct Type {
 };
 
 struct Argument {
-    Type        type;
-    std::string name;
-    bool        optional {};
-    std::string default_value;
+    Type           type;
+    std::string    name;
+    bool           optional {};
+    std::string    default_value;
+    SourceLocation location;
 };
 
 struct Operation {
@@ -54,6 +74,8 @@ struct Operation {
     std::string              name;
     std::vector<Argument>    arguments;
     std::vector<std::string> exposures;
+    SourceLocation           location;
+    std::vector<std::string> extended_attributes;
 };
 
 struct Attribute {
@@ -61,14 +83,34 @@ struct Attribute {
     std::string              name;
     bool                     readonly {};
     std::vector<std::string> exposures;
+    SourceLocation           location;
+    std::vector<std::string> extended_attributes;
 };
 
 struct Iterable {
     bool                     asynchronous {};
     std::vector<Type>        types;
     std::vector<std::string> exposures;
+    SourceLocation           location;
+    std::vector<std::string> extended_attributes;
 };
 
+struct Constant {
+    Type           type;
+    std::string    name;
+    std::string    value;
+    SourceLocation location;
+};
+struct Typedef {
+    std::string    name;
+    Type           type;
+    SourceLocation location;
+};
+struct Includes {
+    std::string    owner;
+    std::string    mixin;
+    SourceLocation location;
+};
 struct Interface {
     std::string                name;
     std::optional<std::string> parent;
@@ -77,29 +119,39 @@ struct Interface {
     std::vector<Attribute>     attributes;
     std::vector<Operation>     operations;
     std::optional<Iterable>    iterable;
+    bool                       mixin {};
+    std::vector<Constant>      constants;
+    SourceLocation             location;
+    std::vector<std::string>   extended_attributes;
 };
 
 struct DictionaryMember {
-    Type        type;
-    std::string name;
-    bool        required {};
-    std::string default_value;
+    Type           type;
+    std::string    name;
+    bool           required {};
+    std::string    default_value;
+    SourceLocation location;
 };
 
 struct Dictionary {
+    std::optional<std::string>    parent;
     std::string                   name;
     std::vector<DictionaryMember> members;
+    SourceLocation                location;
 };
 
 struct Enumeration {
     std::string              name;
     std::vector<std::string> values;
+    SourceLocation           location;
 };
 
 struct Document {
     std::vector<Interface>   interfaces;
     std::vector<Dictionary>  dictionaries;
     std::vector<Enumeration> enumerations;
+    std::vector<Typedef>     typedefs;
+    std::vector<Includes>    includes;
 
     auto interface(std::string_view name) const noexcept -> const Interface* {
         auto found = std::ranges::find_if(interfaces, [name](const auto& value) {
@@ -126,7 +178,104 @@ struct GeneratedSources {
     std::string metadata;
 };
 
-auto parse(std::string_view source) -> std::expected<Document, Error>;
+struct MemberSelection {
+    std::string                        owner;
+    std::string                        signature;
+    std::string                        cpp_name;
+    std::map<std::string, std::string> arguments;
+    std::string                        result;
+};
+struct GenerationRequest {
+    std::string                                      module;
+    std::string                                      partition;
+    std::string                                      cpp_namespace;
+    std::string                                      source;
+    std::string                                      metadata_partition;
+    bool                                             fallible {};
+    bool                                             legacy_numbers {};
+    std::vector<std::string>                         interfaces;
+    std::vector<MemberSelection>                     members;
+    std::vector<std::pair<std::string, std::string>> constants;
+    std::map<std::string, std::string>               dictionary_aliases;
+    std::map<std::string, std::string>               getters;
+    std::string                                      compatibility_source;
+    std::vector<std::string>                         opaque_dependencies;
+};
+enum class BindingType
+{
+    Void,
+    Scalar,
+    IntegerNumber,
+    String,
+    Object,
+    Promise,
+    Enumeration,
+    Dictionary,
+    Buffer
+};
+struct ResolvedType {
+    BindingType kind { BindingType::Scalar };
+    std::string cpp;
+    std::string raw;
+    bool        nullable {};
+};
+struct ResolvedArgument {
+    std::string  name;
+    ResolvedType type;
+    std::string  default_value;
+    std::string  projected_field;
+};
+struct ResolvedMember {
+    std::string                   owner;
+    std::string                   name;
+    std::string                   cpp_name;
+    std::string                   identity;
+    ResolvedType                  result;
+    std::vector<ResolvedArgument> arguments;
+    std::vector<std::string>      exposures;
+    bool                          getter {};
+};
+struct ResolvedInterface {
+    std::string                 name;
+    std::vector<ResolvedMember> members;
+    std::vector<Constant>       constants;
+};
+struct ResolvedDictionary {
+    std::string                   name;
+    std::vector<DictionaryMember> members;
+};
+struct SourceOperation {
+    std::string              owner, name, result;
+    std::vector<std::string> exposures;
+};
+struct ResolvedBindings {
+    GenerationRequest               request;
+    std::vector<ResolvedInterface>  interfaces;
+    std::vector<ResolvedDictionary> dictionaries;
+    std::vector<Enumeration>        enumerations;
+    std::vector<std::string>        opaque_types;
+    std::vector<std::string>        source_interfaces, source_dictionaries, source_enumerations,
+        dedicated_worker_interfaces;
+    std::vector<SourceOperation> source_operations;
+};
+enum class GeneratedFileKind
+{
+    Bindings,
+    Metadata
+};
+struct GeneratedFile {
+    std::string       name;
+    std::string       content;
+    GeneratedFileKind kind {};
+};
+auto parse_request(std::string_view source) -> std::expected<GenerationRequest, Error>;
+auto merge(Document& document, Document input) -> std::expected<void, Error>;
+auto resolve(const Document& document, GenerationRequest request)
+    -> std::expected<ResolvedBindings, Error>;
+auto generate(const ResolvedBindings& bindings) -> std::expected<std::vector<GeneratedFile>, Error>;
+
+auto parse(std::string_view source, std::string_view source_name = {})
+    -> std::expected<Document, Error>;
 auto dependency_closure(const Document& document, std::vector<std::string> roots)
     -> std::expected<std::vector<std::string>, Error>;
 auto generate(const Document& document) -> std::expected<GeneratedSources, Error>;
@@ -147,10 +296,14 @@ using wasmto::webidl::Interface;
 using wasmto::webidl::Iterable;
 using wasmto::webidl::Operation;
 using wasmto::webidl::Type;
+using wasmto::webidl::Typedef;
+using wasmto::webidl::Includes;
+using wasmto::webidl::Constant;
 
 enum class TokenKind
 {
     Identifier,
+    Number,
     String,
     Punctuation,
     End
@@ -197,6 +350,17 @@ auto lex(std::string_view source) -> std::expected<std::vector<Token>, Error> {
             index = end;
             continue;
         }
+        if (std::isdigit(character) || source[index] == '-') {
+            auto end = index + 1;
+            while (end < source.size() &&
+                   (std::isalnum(static_cast<unsigned char>(source[end])) || source[end] == '.' ||
+                    source[end] == '+' || source[end] == '-'))
+                ++end;
+            result.push_back(
+                Token { TokenKind::Number, std::string(source.substr(index, end - index)), index });
+            index = end;
+            continue;
+        }
         if (source[index] == '"') {
             auto end = index + 1;
             while (end < source.size() && source[end] != '"') {
@@ -231,20 +395,39 @@ auto lex(std::string_view source) -> std::expected<std::vector<Token>, Error> {
 struct ExtendedAttributes {
     bool                     secure_context {};
     std::vector<std::string> exposures;
+    std::vector<std::string> names;
 };
 
 class Parser {
 public:
-    explicit Parser(std::vector<Token> tokens): tokens_(std::move(tokens)) {}
+    explicit Parser(std::vector<Token> tokens, std::string_view source)
+        : tokens_(std::move(tokens)), source_(source) {}
 
     auto document() -> std::expected<Document, Error> {
         auto result = Document {};
         while (! at_end()) {
-            auto attributes = extended_attributes();
+            auto declaration_location = location();
+            auto attributes           = extended_attributes();
             if (! attributes) return std::unexpected(attributes.error());
             auto partial = take("partial");
+            if (take("typedef")) {
+                auto value = type();
+                if (! value) return std::unexpected(value.error());
+                auto name = identifier();
+                if (! name) return std::unexpected(name.error());
+                if (! take(";")) return fail("expected typedef terminator");
+                if (std::ranges::any_of(result.typedefs, [&](auto& old) {
+                        return old.name == *name;
+                    }))
+                    return fail("duplicate typedef");
+                result.typedefs.push_back(
+                    Typedef { std::move(*name), std::move(*value), declaration_location });
+                continue;
+            }
             if (take("interface")) {
+                auto mixin = take("mixin");
                 auto value = parse_interface(*attributes);
+                if (value) value->mixin = mixin;
                 if (! value) return std::unexpected(value.error());
                 auto merged = merge_interface(result, std::move(*value), partial);
                 if (! merged) return std::unexpected(merged.error());
@@ -267,20 +450,34 @@ public:
                 result.enumerations.push_back(std::move(*value));
                 continue;
             }
+            if (token().kind == TokenKind::Identifier && tokens_[index_ + 1].text == "includes") {
+                auto owner = identifier();
+                take("includes");
+                auto mixin = identifier();
+                if (! mixin) return std::unexpected(mixin.error());
+                if (! take(";")) return fail("expected includes terminator");
+                result.includes.push_back(
+                    Includes { std::move(*owner), std::move(*mixin), declaration_location });
+                continue;
+            }
             return fail("unsupported WebIDL declaration");
         }
-        if (result.interfaces.empty()) return fail("WebIDL input contains no interfaces");
+        if (result.interfaces.empty() && result.typedefs.empty() && result.dictionaries.empty() &&
+            result.enumerations.empty())
+            return fail("WebIDL input contains no declarations");
         return result;
     }
 
 private:
     std::vector<Token> tokens_;
     std::size_t        index_ {};
+    std::string        source_;
+    auto location() const -> wasmto::webidl::SourceLocation { return { source_, token().offset }; }
 
     auto token() const noexcept -> const Token& { return tokens_[index_]; }
     auto at_end() const noexcept -> bool { return token().kind == TokenKind::End; }
     auto fail(std::string message) const -> std::unexpected<Error> {
-        return std::unexpected(Error { token().offset, std::move(message) });
+        return std::unexpected(Error { token().offset, std::move(message), source_ });
     }
     auto take(std::string_view value) -> bool {
         if (token().text != value) return false;
@@ -305,6 +502,7 @@ private:
         while (! take("]")) {
             auto name = identifier();
             if (! name) return std::unexpected(name.error());
+            result.names.push_back(*name);
             if (*name == "SecureContext") result.secure_context = true;
             if (take("=")) {
                 auto parenthesized = take("(");
@@ -324,26 +522,41 @@ private:
         return result;
     }
     auto type() -> std::expected<Type, Error> {
-        auto name = identifier();
-        if (! name) return std::unexpected(name.error());
-        if (*name == "unsigned") {
-            auto first = require("long");
-            if (! first) return std::unexpected(first.error());
-            auto second = require("long");
-            if (! second) return std::unexpected(second.error());
-            *name = "unsigned long long";
-        }
-        auto result = Type { .name = std::move(*name) };
-        if (take("<")) {
+        auto type_location = location();
+        auto attrs         = extended_attributes();
+        if (! attrs) return std::unexpected(attrs.error());
+        auto result     = Type {};
+        result.location = type_location;
+        if (take("(")) {
+            result.name = "union";
             do {
-                auto argument = type();
-                if (! argument) return std::unexpected(argument.error());
-                result.arguments.push_back(std::move(*argument));
-            } while (take(","));
-            auto close = require(">");
-            if (! close) return std::unexpected(close.error());
+                auto value = type();
+                if (! value) return std::unexpected(value.error());
+                result.arguments.push_back(std::move(*value));
+            } while (take("or"));
+            if (! take(")")) return fail("unterminated union type");
+        } else {
+            auto name = identifier();
+            if (! name) return std::unexpected(name.error());
+            result.name = std::move(*name);
+            if (result.name == "unsigned" || result.name == "unrestricted") {
+                auto next = identifier();
+                if (! next) return std::unexpected(next.error());
+                result.name += " " + *next;
+            }
+            if ((result.name == "long" || result.name == "unsigned long") && take("long"))
+                result.name += " long";
+            if (take("<")) {
+                do {
+                    auto argument = type();
+                    if (! argument) return std::unexpected(argument.error());
+                    result.arguments.push_back(std::move(*argument));
+                } while (take(","));
+                if (! take(">")) return fail("unterminated generic type");
+            }
         }
-        result.nullable = take("?");
+        result.nullable   = take("?");
+        result.attributes = std::move(attrs->names);
         return result;
     }
     auto default_value(std::string_view terminator) -> std::string {
@@ -381,6 +594,7 @@ private:
                 .name          = std::move(*name),
                 .optional      = optional,
                 .default_value = std::move(value),
+                .location      = value_type->location,
             });
         } while (take(","));
         auto close = require(")");
@@ -388,12 +602,15 @@ private:
         return result;
     }
     auto parse_interface(const ExtendedAttributes& extended) -> std::expected<Interface, Error> {
-        auto name = identifier();
+        auto declaration_location = location();
+        auto name                 = identifier();
         if (! name) return std::unexpected(name.error());
         auto value = Interface {
-            .name           = std::move(*name),
-            .secure_context = extended.secure_context,
-            .exposures      = extended.exposures,
+            .name                = std::move(*name),
+            .secure_context      = extended.secure_context,
+            .exposures           = extended.exposures,
+            .location            = declaration_location,
+            .extended_attributes = extended.names,
         };
         if (take(":")) {
             auto parent = identifier();
@@ -403,11 +620,38 @@ private:
         auto open = require("{");
         if (! open) return std::unexpected(open.error());
         while (! take("}")) {
+            auto member_location   = location();
             auto member_attributes = extended_attributes();
             if (! member_attributes) return std::unexpected(member_attributes.error());
             auto exposures = member_attributes->exposures.empty() ? extended.exposures
                                                                   : member_attributes->exposures;
-            auto readonly  = take("readonly");
+            if (take("const")) {
+                auto type_value = type();
+                if (! type_value) return std::unexpected(type_value.error());
+                auto name_value = identifier();
+                if (! name_value) return std::unexpected(name_value.error());
+                if (! take("=")) return fail("constant requires a value");
+                auto literal = default_value(";");
+                if (literal.empty() || ! take(";")) return fail("invalid constant");
+                value.constants.push_back(Constant { std::move(*type_value),
+                                                     std::move(*name_value),
+                                                     std::move(literal),
+                                                     member_location });
+                continue;
+            }
+            if (take("constructor")) {
+                auto args = arguments();
+                if (! args) return std::unexpected(args.error());
+                if (! take(";")) return fail("invalid constructor");
+                value.operations.push_back(Operation { Type { value.name },
+                                                       "constructor",
+                                                       std::move(*args),
+                                                       std::move(exposures),
+                                                       member_location,
+                                                       member_attributes->names });
+                continue;
+            }
+            auto readonly = take("readonly");
             if (take("attribute")) {
                 auto value_type = type();
                 if (! value_type) return std::unexpected(value_type.error());
@@ -416,10 +660,12 @@ private:
                 auto end = require(";");
                 if (! end) return std::unexpected(end.error());
                 value.attributes.push_back(Attribute {
-                    .type      = std::move(*value_type),
-                    .name      = std::move(*attribute_name),
-                    .readonly  = readonly,
-                    .exposures = std::move(exposures),
+                    .type                = std::move(*value_type),
+                    .name                = std::move(*attribute_name),
+                    .readonly            = readonly,
+                    .exposures           = std::move(exposures),
+                    .location            = member_location,
+                    .extended_attributes = member_attributes->names,
                 });
                 continue;
             }
@@ -428,8 +674,10 @@ private:
             if (take("iterable")) {
                 if (value.iterable) return fail("duplicate WebIDL iterable");
                 auto iterable = Iterable {
-                    .asynchronous = asynchronous,
-                    .exposures    = std::move(exposures),
+                    .asynchronous        = asynchronous,
+                    .exposures           = std::move(exposures),
+                    .location            = member_location,
+                    .extended_attributes = member_attributes->names,
                 };
                 auto begin = require("<");
                 if (! begin) return std::unexpected(begin.error());
@@ -455,10 +703,12 @@ private:
             auto end = require(";");
             if (! end) return std::unexpected(end.error());
             value.operations.push_back(Operation {
-                .result    = std::move(*result_type),
-                .name      = std::move(*operation_name),
-                .arguments = std::move(*operation_arguments),
-                .exposures = std::move(exposures),
+                .result              = std::move(*result_type),
+                .name                = std::move(*operation_name),
+                .arguments           = std::move(*operation_arguments),
+                .exposures           = std::move(exposures),
+                .location            = member_location,
+                .extended_attributes = member_attributes->names,
             });
         }
         auto end = require(";");
@@ -481,6 +731,9 @@ private:
             if (std::ranges::find(existing->exposures, exposure) == existing->exposures.end())
                 existing->exposures.push_back(std::move(exposure));
         }
+        existing->constants.insert(existing->constants.end(),
+                                   std::make_move_iterator(value.constants.begin()),
+                                   std::make_move_iterator(value.constants.end()));
         existing->attributes.insert(existing->attributes.end(),
                                     std::make_move_iterator(value.attributes.begin()),
                                     std::make_move_iterator(value.attributes.end()));
@@ -496,10 +749,17 @@ private:
     auto parse_dictionary() -> std::expected<Dictionary, Error> {
         auto name = identifier();
         if (! name) return std::unexpected(name.error());
-        auto value = Dictionary { .name = std::move(*name) };
-        auto open  = require("{");
+        auto value = Dictionary { .name = std::move(*name), .location = location() };
+        if (take(":")) {
+            auto parent = identifier();
+            if (! parent) return std::unexpected(parent.error());
+            value.parent = std::move(*parent);
+        }
+        auto open = require("{");
         if (! open) return std::unexpected(open.error());
         while (! take("}")) {
+            auto member_attrs = extended_attributes();
+            if (! member_attrs) return std::unexpected(member_attrs.error());
             auto required    = take("required");
             auto member_type = type();
             if (! member_type) return std::unexpected(member_type.error());
@@ -514,6 +774,7 @@ private:
                 .name          = std::move(*member_name),
                 .required      = required,
                 .default_value = std::move(defaulted),
+                .location      = member_type->location,
             });
         }
         auto end = require(";");
@@ -523,7 +784,7 @@ private:
     auto parse_enumeration() -> std::expected<Enumeration, Error> {
         auto name = identifier();
         if (! name) return std::unexpected(name.error());
-        auto value = Enumeration { .name = std::move(*name) };
+        auto value = Enumeration { .name = std::move(*name), .location = location() };
         auto open  = require("{");
         if (! open) return std::unexpected(open.error());
         if (! take("}")) {
@@ -652,387 +913,17 @@ auto validate_filesystem_contract(const Document& document) -> std::expected<voi
     return {};
 }
 
-auto generate_metadata(const Document& document) -> std::string {
-    auto output = std::ostringstream {};
-    output << "// clang-format off\nmodule;\n\n#include <array>\n#include "
-              "<string_view>\n\n"
-              "export module wasmto.web:webidl;\n\n"
-              "export namespace wasmto::web::webidl\n{\n\n"
-              "struct Operation {\n"
-              "    std::string_view owner;\n"
-              "    std::string_view name;\n"
-              "    std::string_view result;\n"
-              "    std::string_view exposure;\n"
-              "};\n\n"
-              "inline constexpr auto source = "
-              "std::string_view(\"https://fs.spec.whatwg.org/\");\n\n";
-    const auto emit_names = [&output](std::string_view name, const auto& values) {
-        output << "inline constexpr auto " << name << " = std::array {\n";
-        for (const auto& value : values)
-            output << "    std::string_view(" << cpp_string(value.name) << "),\n";
-        output << "};\n\n";
-    };
-    emit_names("interfaces", document.interfaces);
-    emit_names("dictionaries", document.dictionaries);
-    emit_names("enumerations", document.enumerations);
-    output << "inline constexpr auto operations = std::array {\n";
-    for (const auto& interface : document.interfaces) {
-        for (const auto& value : interface.operations) {
-            auto exposure = std::string {};
-            for (auto index = std::size_t {}; index < value.exposures.size(); ++index) {
-                if (index != 0) exposure += ',';
-                exposure += value.exposures[index];
-            }
-            output << "    Operation { " << cpp_string(interface.name) << ", "
-                   << cpp_string(value.name) << ", " << cpp_string(value.result.canonical()) << ", "
-                   << cpp_string(exposure) << " },\n";
-        }
-    }
-    output << "};\n\ninline constexpr auto dedicated_worker_interfaces = "
-              "std::array {\n";
-    for (const auto& interface : document.interfaces) {
-        if (contains(interface.exposures, "DedicatedWorker"))
-            output << "    std::string_view(" << cpp_string(interface.name) << "),\n";
-    }
-    output << "};\n\n} // namespace wasmto::web::webidl\n// clang-format on\n";
-    return output.str();
-}
-
-auto generate_filesystem(const Document& document) -> std::expected<std::string, Error> {
-    auto valid = validate_filesystem_contract(document);
-    if (! valid) return std::unexpected(valid.error());
-    auto output = std::ostringstream {};
-    output << R"cpp(// clang-format off
-module;
-#include <rstd/macro.hpp>
-
-export module wasmto.web:filesystem;
-
-import rstd;
-import wasmto;
-
-using namespace rstd::prelude;
-
-namespace wasmto::web::abi
-{
-
-extern "C" {
-#if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
-#define WASMTO_WEB_IMPORT(name) [[clang::import_module("wasmto"), clang::import_name(name)]]
-#else
-#define WASMTO_WEB_IMPORT(name)
-#endif
-WASMTO_WEB_IMPORT("__wasmto_runtime_storage_manager")
-auto storage_manager() noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_storage_get_directory")
-auto storage_get_directory(rstd::uint32_t storage) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_handle_kind")
-auto handle_kind(rstd::uint32_t handle) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_handle_name")
-auto handle_name(rstd::uint32_t handle) noexcept -> rstd::uint64_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_directory_get_directory_handle")
-auto directory_get_directory_handle(rstd::uint32_t directory,
-                                    rstd::uint32_t pointer,
-                                    rstd::uint32_t length,
-                                    rstd::uint32_t create) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_directory_get_file_handle")
-auto directory_get_file_handle(rstd::uint32_t directory,
-                               rstd::uint32_t pointer,
-                               rstd::uint32_t length,
-                               rstd::uint32_t create) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_directory_remove_entry")
-auto directory_remove_entry(rstd::uint32_t directory,
-                            rstd::uint32_t pointer,
-                            rstd::uint32_t length,
-                            rstd::uint32_t recursive) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_directory_entries")
-auto directory_entries(rstd::uint32_t directory) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_file_get_file")
-auto file_get_file(rstd::uint32_t file) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_file_create_writable")
-auto file_create_writable(rstd::uint32_t file, rstd::uint32_t keep_existing_data) noexcept
-    -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_file_create_sync_access_handle")
-auto file_create_sync_access_handle(rstd::uint32_t file) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_writable_write")
-auto writable_write(rstd::uint32_t stream,
-                    rstd::uint32_t pointer,
-                    rstd::uint32_t length) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_writable_seek")
-auto writable_seek(rstd::uint32_t stream, double position) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_writable_truncate")
-auto writable_truncate(rstd::uint32_t stream, double size) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_writable_close")
-auto writable_close(rstd::uint32_t stream) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_file_array_buffer")
-auto file_array_buffer(rstd::uint32_t file) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_sync_get_size")
-auto sync_get_size(rstd::uint32_t handle) noexcept -> double;
-WASMTO_WEB_IMPORT("__wasmto_runtime_sync_read")
-auto sync_read(rstd::uint32_t handle,
-               rstd::uint32_t pointer,
-               rstd::uint32_t length,
-               double         at) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_sync_write")
-auto sync_write(rstd::uint32_t handle,
-                rstd::uint32_t pointer,
-                rstd::uint32_t length,
-                double         at) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_sync_truncate")
-void sync_truncate(rstd::uint32_t handle, double size) noexcept;
-WASMTO_WEB_IMPORT("__wasmto_runtime_sync_flush")
-void sync_flush(rstd::uint32_t handle) noexcept;
-WASMTO_WEB_IMPORT("__wasmto_runtime_sync_close")
-void sync_close(rstd::uint32_t handle) noexcept;
-#undef WASMTO_WEB_IMPORT
-}
-
-} // namespace wasmto::web::abi
-
-export namespace wasmto::web
-{
-
-enum class FileSystemHandleKind { File, Directory };
-
-struct StorageManagerTag;
-struct FileSystemDirectoryHandleTag;
-struct FileSystemFileHandleTag;
-struct FileSystemWritableFileStreamTag;
-struct FileSystemSyncAccessHandleTag;
-struct FileTag;
-struct ArrayBufferTag;
-struct AsyncIteratorTag;
-
-using StorageManager = Handle<StorageManagerTag>;
-using File = Handle<FileTag>;
-using ArrayBuffer = Handle<ArrayBufferTag>;
-using AsyncIterator = Handle<AsyncIteratorTag>;
-
-class FileSystemDirectoryHandle;
-class FileSystemFileHandle;
-class FileSystemWritableFileStream;
-class FileSystemSyncAccessHandle;
-
-class FileSystemGetHandleOptions {
-public:
-    constexpr auto create(bool value) noexcept -> FileSystemGetHandleOptions& {
-        create_ = value;
-        return *this;
-    }
-    constexpr auto creates() const noexcept -> bool { return create_; }
-
-private:
-    bool create_ { false };
-};
-
-using FileSystemGetFileOptions = FileSystemGetHandleOptions;
-using FileSystemGetDirectoryOptions = FileSystemGetHandleOptions;
-
-class FileSystemRemoveOptions {
-public:
-    constexpr auto recursive(bool value) noexcept -> FileSystemRemoveOptions& {
-        recursive_ = value;
-        return *this;
-    }
-    constexpr auto recurses() const noexcept -> bool { return recursive_; }
-
-private:
-    bool recursive_ { false };
-};
-
-class FileSystemCreateWritableOptions {
-public:
-    constexpr auto keep_existing_data(bool value) noexcept -> FileSystemCreateWritableOptions& {
-        keep_existing_data_ = value;
-        return *this;
-    }
-    constexpr auto keeps_existing_data() const noexcept -> bool { return keep_existing_data_; }
-
-private:
-    bool keep_existing_data_ { false };
-};
-
-auto string_pointer(ref<str> value) noexcept -> u32 {
-    return u32(static_cast<rstd::uint32_t>(
-        reinterpret_cast<rstd::uintptr_t>(value.as_bytes().as_raw_ptr())));
-}
-
-class FileSystemHandle {
-public:
-    explicit FileSystemHandle(JsValue value) noexcept: value_(rstd::move(value)) {}
-    auto kind() const noexcept -> FileSystemHandleKind {
-        return abi::handle_kind(value_.raw().to_primitive()) == 0 ? FileSystemHandleKind::File
-                                                                  : FileSystemHandleKind::Directory;
-    }
-    auto name() const -> String {
-        return wasmto::abi::take_utf8(abi::handle_name(value_.raw().to_primitive()));
-    }
-
-private:
-    JsValue value_;
-};
-
-class FileSystemDirectoryHandle {
-public:
-    explicit FileSystemDirectoryHandle(Handle<FileSystemDirectoryHandleTag> handle) noexcept
-        : handle_(rstd::move(handle)) {}
-    static auto from_raw(u32 value) noexcept -> FileSystemDirectoryHandle {
-        return FileSystemDirectoryHandle(Handle<FileSystemDirectoryHandleTag>::from_raw(value));
-    }
-    auto raw() const noexcept -> u32 { return handle_.raw(); }
-    auto get_directory_handle(ref<str> name,
-                              const FileSystemGetDirectoryOptions& options = {}) const
-        -> Promise<FileSystemDirectoryHandle> {
-        return Promise<FileSystemDirectoryHandle>::from_raw(u32(abi::directory_get_directory_handle(
-            raw().to_primitive(),
-            string_pointer(name).to_primitive(),
-            name.len().to_primitive(),
-            options.creates() ? 1U : 0U)));
-    }
-    auto get_file_handle(ref<str> name, const FileSystemGetFileOptions& options = {}) const
-        -> Promise<FileSystemFileHandle>;
-    auto remove_entry(ref<str> name, const FileSystemRemoveOptions& options = {}) const
-        -> Promise<JsValue> {
-        return Promise<JsValue>::from_raw(u32(abi::directory_remove_entry(
-            raw().to_primitive(),
-            string_pointer(name).to_primitive(),
-            name.len().to_primitive(),
-            options.recurses() ? 1U : 0U)));
-    }
-    auto entries() const -> AsyncIterator {
-        return AsyncIterator::from_raw(u32(abi::directory_entries(raw().to_primitive())));
-    }
-
-private:
-    Handle<FileSystemDirectoryHandleTag> handle_;
-};
-
-class FileSystemFileHandle {
-public:
-    explicit FileSystemFileHandle(Handle<FileSystemFileHandleTag> handle) noexcept
-        : handle_(rstd::move(handle)) {}
-    static auto from_raw(u32 value) noexcept -> FileSystemFileHandle {
-        return FileSystemFileHandle(Handle<FileSystemFileHandleTag>::from_raw(value));
-    }
-    auto raw() const noexcept -> u32 { return handle_.raw(); }
-    auto get_file() const -> Promise<File> {
-        return Promise<File>::from_raw(u32(abi::file_get_file(raw().to_primitive())));
-    }
-    auto create_writable(const FileSystemCreateWritableOptions& options = {}) const
-        -> Promise<FileSystemWritableFileStream>;
-    auto create_sync_access_handle() const -> Promise<FileSystemSyncAccessHandle>;
-
-private:
-    Handle<FileSystemFileHandleTag> handle_;
-};
-
-inline auto FileSystemDirectoryHandle::get_file_handle(
-    ref<str> name, const FileSystemGetFileOptions& options) const -> Promise<FileSystemFileHandle> {
-    return Promise<FileSystemFileHandle>::from_raw(u32(abi::directory_get_file_handle(
-        raw().to_primitive(),
-        string_pointer(name).to_primitive(),
-        name.len().to_primitive(),
-        options.creates() ? 1U : 0U)));
-}
-
-class FileSystemWritableFileStream {
-public:
-    explicit FileSystemWritableFileStream(Handle<FileSystemWritableFileStreamTag> handle) noexcept
-        : handle_(rstd::move(handle)) {}
-    static auto from_raw(u32 value) noexcept -> FileSystemWritableFileStream {
-        return FileSystemWritableFileStream(
-            Handle<FileSystemWritableFileStreamTag>::from_raw(value));
-    }
-    auto raw() const noexcept -> u32 { return handle_.raw(); }
-    auto write(slice<byte> bytes) const -> Promise<JsValue> {
-        auto pointer = u32(static_cast<rstd::uint32_t>(
-            reinterpret_cast<rstd::uintptr_t>(bytes.as_raw_ptr())));
-        return Promise<JsValue>::from_raw(u32(abi::writable_write(
-            raw().to_primitive(), pointer.to_primitive(), bytes.len().to_primitive())));
-    }
-    auto seek(double position) const -> Promise<JsValue> {
-        return Promise<JsValue>::from_raw(
-            u32(abi::writable_seek(raw().to_primitive(), position)));
-    }
-    auto truncate(double size) const -> Promise<JsValue> {
-        return Promise<JsValue>::from_raw(
-            u32(abi::writable_truncate(raw().to_primitive(), size)));
-    }
-    auto close() const -> Promise<JsValue> {
-        return Promise<JsValue>::from_raw(u32(abi::writable_close(raw().to_primitive())));
-    }
-
-private:
-    Handle<FileSystemWritableFileStreamTag> handle_;
-};
-
-inline auto FileSystemFileHandle::create_writable(
-    const FileSystemCreateWritableOptions& options) const
-    -> Promise<FileSystemWritableFileStream> {
-    return Promise<FileSystemWritableFileStream>::from_raw(u32(abi::file_create_writable(
-        raw().to_primitive(), options.keeps_existing_data() ? 1U : 0U)));
-}
-
-class FileSystemSyncAccessHandle {
-public:
-    explicit FileSystemSyncAccessHandle(Handle<FileSystemSyncAccessHandleTag> handle) noexcept
-        : handle_(rstd::move(handle)) {}
-    static auto from_raw(u32 value) noexcept -> FileSystemSyncAccessHandle {
-        return FileSystemSyncAccessHandle(Handle<FileSystemSyncAccessHandleTag>::from_raw(value));
-    }
-    auto raw() const noexcept -> u32 { return handle_.raw(); }
-    auto get_size() const noexcept -> double { return abi::sync_get_size(raw().to_primitive()); }
-    auto read(mut_ref<byte[]> output, double at = 0) const noexcept -> usize {
-        auto pointer = static_cast<rstd::uint32_t>(
-            reinterpret_cast<rstd::uintptr_t>(output.as_raw_ptr()));
-        return usize(abi::sync_read(
-            raw().to_primitive(), pointer, output.len().to_primitive(), at));
-    }
-    auto write(slice<byte> input, double at = 0) const noexcept -> usize {
-        auto pointer = static_cast<rstd::uint32_t>(
-            reinterpret_cast<rstd::uintptr_t>(input.as_raw_ptr()));
-        return usize(abi::sync_write(
-            raw().to_primitive(), pointer, input.len().to_primitive(), at));
-    }
-    void truncate(double size) const noexcept { abi::sync_truncate(raw().to_primitive(), size); }
-    void flush() const noexcept { abi::sync_flush(raw().to_primitive()); }
-    void close() const noexcept { abi::sync_close(raw().to_primitive()); }
-
-private:
-    Handle<FileSystemSyncAccessHandleTag> handle_;
-};
-
-inline auto FileSystemFileHandle::create_sync_access_handle() const
-    -> Promise<FileSystemSyncAccessHandle> {
-    return Promise<FileSystemSyncAccessHandle>::from_raw(
-        u32(abi::file_create_sync_access_handle(raw().to_primitive())));
-}
-
-inline auto storage_manager() -> StorageManager {
-    return StorageManager::from_raw(u32(abi::storage_manager()));
-}
-
-inline auto get_directory(const StorageManager& storage) -> Promise<FileSystemDirectoryHandle> {
-    return Promise<FileSystemDirectoryHandle>::from_raw(
-        u32(abi::storage_get_directory(storage.raw().to_primitive())));
-}
-
-inline auto array_buffer(const File& file) -> Promise<ArrayBuffer> {
-    return Promise<ArrayBuffer>::from_raw(u32(abi::file_array_buffer(file.raw().to_primitive())));
-}
-
-} // namespace wasmto::web
-// clang-format on
-)cpp";
-    return output.str();
-}
-
 } // namespace
 
-auto wasmto::webidl::parse(std::string_view source) -> std::expected<Document, Error> {
+auto wasmto::webidl::parse(std::string_view source, std::string_view source_name)
+    -> std::expected<Document, Error> {
     auto input = lex(source);
-    if (! input) return std::unexpected(input.error());
-    return Parser(std::move(*input)).document();
+    if (! input) {
+        auto error   = input.error();
+        error.source = source_name;
+        return std::unexpected(std::move(error));
+    }
+    return Parser(std::move(*input), source_name).document();
 }
 
 auto wasmto::webidl::dependency_closure(const Document& document, std::vector<std::string> roots)
@@ -1068,11 +959,841 @@ auto wasmto::webidl::dependency_closure(const Document& document, std::vector<st
     return result;
 }
 
-auto wasmto::webidl::generate(const Document& document) -> std::expected<GeneratedSources, Error> {
-    auto filesystem = generate_filesystem(document);
-    if (! filesystem) return std::unexpected(filesystem.error());
-    return GeneratedSources {
-        .filesystem = std::move(*filesystem),
-        .metadata   = generate_metadata(document),
+using namespace wasmto::webidl;
+
+auto snake(std::string_view name) -> std::string {
+    std::string out;
+    for (std::size_t i = 0; i < name.size(); ++i) {
+        auto c = static_cast<unsigned char>(name[i]);
+        if (std::isupper(c) && i &&
+            (std::islower(static_cast<unsigned char>(name[i - 1])) ||
+             (i + 1 < name.size() && std::islower(static_cast<unsigned char>(name[i + 1])))))
+            out += '_';
+        out += static_cast<char>(std::tolower(c));
+    }
+    return out;
+}
+auto signature(const Operation& operation) -> std::string {
+    auto out = operation.name + "(";
+    for (std::size_t i = 0; i < operation.arguments.size(); ++i) {
+        if (i) out += ",";
+        out += operation.arguments[i].type.canonical();
+    }
+    return out + ")";
+}
+auto split(std::string_view value, char delimiter) -> std::vector<std::string> {
+    std::vector<std::string> result;
+    for (std::size_t start = 0;;) {
+        auto end  = value.find(delimiter, start);
+        auto part = value.substr(start, end == value.npos ? value.size() - start : end - start);
+        while (! part.empty() && std::isspace(static_cast<unsigned char>(part.front())))
+            part.remove_prefix(1);
+        while (! part.empty() && std::isspace(static_cast<unsigned char>(part.back())))
+            part.remove_suffix(1);
+        result.emplace_back(part);
+        if (end == value.npos) break;
+        start = end + 1;
+    }
+    return result;
+}
+auto identifier_path(std::string_view value, char separator) -> bool {
+    auto identifier = [](std::string_view name) {
+        if (name.empty() ||
+            ! std::isalpha(static_cast<unsigned char>(name.front())) && name.front() != '_')
+            return false;
+        return std::ranges::all_of(name, [](auto c) {
+            return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+        });
     };
+    if (separator == '_') return identifier(value);
+    if (value.empty()) return false;
+    auto delimiter = separator == ':' ? std::string_view("::") : std::string_view(".");
+    for (std::size_t start = 0;;) {
+        auto end = value.find(delimiter, start);
+        if (! identifier(
+                value.substr(start, end == value.npos ? value.size() - start : end - start)))
+            return false;
+        if (end == value.npos) return true;
+        start = end + delimiter.size();
+    }
+}
+namespace wasmto::webidl
+{
+auto parse_request(std::string_view source) -> std::expected<GenerationRequest, Error> {
+    GenerationRequest  r;
+    std::istringstream lines { std::string(source) };
+    std::string        line;
+    std::size_t        number = 0;
+    while (std::getline(lines, line)) {
+        ++number;
+        auto parts = split(line, '|');
+        if (parts[0].empty() || parts[0].starts_with('#')) continue;
+        auto bad = [&] {
+            return std::unexpected(Error { number, "invalid binding request: " + line });
+        };
+        if (parts[0] == "interface" && parts.size() == 2)
+            r.interfaces.push_back(parts[1]);
+        else if (parts[0] == "constant" && parts.size() == 3)
+            r.constants.emplace_back(parts[1], parts[2]);
+        else if (parts[0] == "member" && parts.size() >= 3) {
+            MemberSelection m { parts[1], parts[2], parts.size() > 3 ? parts[3] : "" };
+            for (std::size_t i = 4; i < parts.size(); ++i) {
+                auto pair = split(parts[i], '=');
+                if (pair.size() != 2) return bad();
+                if (pair[0] == "result")
+                    m.result = pair[1];
+                else if (! m.arguments.emplace(pair[0], pair[1]).second)
+                    return bad();
+            }
+            r.members.push_back(std::move(m));
+        } else if (parts.size() == 2) {
+            if (parts[0] == "module")
+                r.module = parts[1];
+            else if (parts[0] == "partition")
+                r.partition = parts[1];
+            else if (parts[0] == "namespace")
+                r.cpp_namespace = parts[1];
+            else if (parts[0] == "source")
+                r.source = parts[1];
+            else if (parts[0] == "fallible" && (parts[1] == "true" || parts[1] == "false"))
+                r.fallible = parts[1] == "true";
+            else
+                return bad();
+        } else
+            return bad();
+    }
+    if (! identifier_path(r.module, '.') || ! identifier_path(r.partition, '_') ||
+        ! identifier_path(r.cpp_namespace, ':') || r.interfaces.empty())
+        return std::unexpected(
+            Error { 0, "binding request requires module, partition, namespace and interfaces" });
+    r.metadata_partition = r.partition + "_metadata";
+    return r;
+}
+auto merge(Document& document, Document input) -> std::expected<void, Error> {
+    for (auto& value : input.interfaces) {
+        if (document.interface(value.name))
+            return std::unexpected(Error { 0, "duplicate interface " + value.name });
+        document.interfaces.push_back(std::move(value));
+    }
+    for (auto& value : input.typedefs) {
+        if (std::ranges::any_of(document.typedefs, [&](auto& old) {
+                return old.name == value.name;
+            }))
+            return std::unexpected(Error { 0, "duplicate typedef " + value.name });
+        document.typedefs.push_back(std::move(value));
+    }
+    for (auto& value : input.dictionaries) {
+        if (document.dictionary(value.name))
+            return std::unexpected(Error { 0, "duplicate dictionary " + value.name });
+        document.dictionaries.push_back(std::move(value));
+    }
+    for (auto& value : input.enumerations) {
+        if (document.enumeration(value.name))
+            return std::unexpected(Error { 0, "duplicate enum " + value.name });
+        document.enumerations.push_back(std::move(value));
+    }
+    for (auto& value : input.includes) document.includes.push_back(std::move(value));
+    return {};
+}
+} // namespace wasmto::webidl
+auto expand_type(const Document& document, Type type, std::set<std::string> seen = {})
+    -> std::expected<Type, Error> {
+    auto alias = std::ranges::find_if(document.typedefs, [&](auto& value) {
+        return value.name == type.name;
+    });
+    if (alias != document.typedefs.end()) {
+        if (! seen.insert(alias->name).second)
+            return std::unexpected(Error {
+                alias->location.offset, "cyclic typedef " + alias->name, alias->location.source });
+        auto value = expand_type(document, alias->type, std::move(seen));
+        if (! value) return value;
+        value->nullable = value->nullable || type.nullable;
+        return value;
+    }
+    for (auto& item : type.arguments) {
+        auto value = expand_type(document, item, seen);
+        if (! value) return value;
+        item = std::move(*value);
+    }
+    return type;
+}
+auto expanded_interface(const Document&       document,
+                        std::string_view      name,
+                        std::set<std::string> seen = {}) -> std::expected<Interface, Error> {
+    auto* found = document.interface(name);
+    if (! found) return std::unexpected(Error { 0, "unknown interface " + std::string(name) });
+    if (! seen.insert(std::string(name)).second)
+        return std::unexpected(Error { 0, "cyclic interface composition " + std::string(name) });
+    auto                  result = *found;
+    std::set<std::string> own_members, own_constants, own_attributes;
+    for (auto& op : result.operations)
+        if (! own_members.insert(signature(op)).second)
+            return std::unexpected(Error {
+                op.location.offset, "duplicate operation " + signature(op), op.location.source });
+    for (auto& c : result.constants)
+        if (! own_constants.insert(c.name).second)
+            return std::unexpected(
+                Error { c.location.offset, "duplicate constant " + c.name, c.location.source });
+    for (auto& a : result.attributes)
+        if (! own_attributes.insert(a.name).second)
+            return std::unexpected(
+                Error { a.location.offset, "duplicate attribute " + a.name, a.location.source });
+    auto append = [&](Interface input) -> std::expected<void, Error> {
+        for (auto& op : input.operations) {
+            auto previous = std::ranges::find_if(result.operations, [&](auto& old) {
+                return signature(old) == signature(op);
+            });
+            if (previous != result.operations.end())
+                return std::unexpected(Error { 0, "duplicate operation " + signature(op) });
+            result.operations.push_back(std::move(op));
+        }
+        for (auto& constant : input.constants) {
+            if (std::ranges::any_of(result.constants, [&](auto& old) {
+                    return old.name == constant.name;
+                }))
+                return std::unexpected(Error { 0, "duplicate constant " + constant.name });
+            result.constants.push_back(std::move(constant));
+        }
+        for (auto& attribute : input.attributes) {
+            if (std::ranges::any_of(result.attributes, [&](auto& old) {
+                    return old.name == attribute.name;
+                }))
+                return std::unexpected(Error { 0, "duplicate attribute " + attribute.name });
+            result.attributes.push_back(std::move(attribute));
+        }
+        return {};
+    };
+    if (found->parent) {
+        auto base = expanded_interface(document, *found->parent, seen);
+        if (! base) return base;
+        auto value = append(std::move(*base));
+        if (! value) return std::unexpected(value.error());
+    }
+    for (auto& include : document.includes)
+        if (include.owner == name) {
+            auto* mixin = document.interface(include.mixin);
+            if (! mixin || ! mixin->mixin)
+                return std::unexpected(Error { 0, "unknown mixin " + include.mixin });
+            auto base = expanded_interface(document, include.mixin, seen);
+            if (! base) return base;
+            auto value = append(std::move(*base));
+            if (! value) return std::unexpected(value.error());
+        }
+    return result;
+}
+class BindingResolver {
+    const Document&       document_;
+    ResolvedBindings      output_;
+    std::set<std::string> objects_;
+
+public:
+    BindingResolver(const Document& document, GenerationRequest request): document_(document) {
+        output_.request = std::move(request);
+    }
+    auto type(Type input, std::string_view override_type = {}, bool result = false)
+        -> std::expected<ResolvedType, Error> {
+        auto expanded = expand_type(document_, input);
+        if (! expanded) return std::unexpected(expanded.error());
+        auto         type = *expanded;
+        ResolvedType value;
+        value.nullable = type.nullable;
+        auto buffer    = [&](std::string cpp, std::string raw) {
+            value.kind     = BindingType::Buffer;
+            value.cpp      = std::move(cpp);
+            value.raw      = std::move(raw);
+            value.nullable = false;
+        };
+        auto buffer_type = [&](const auto& self, const Type& candidate) -> bool {
+            if (candidate.name == "union")
+                return std::ranges::all_of(candidate.arguments, [&](auto& item) {
+                    return self(self, item);
+                });
+            return candidate.name == "ArrayBuffer" || candidate.name == "ArrayBufferView" ||
+                   candidate.name == "BufferSource" ||
+                   candidate.name == "AllowSharedBufferSource" ||
+                   candidate.name == "Float32Array" || candidate.name == "Uint32Array" ||
+                   candidate.name == "sequence" && candidate.arguments.size() == 1 &&
+                       (candidate.arguments[0].name == "float" ||
+                        candidate.arguments[0].name == "unrestricted float" ||
+                        candidate.arguments[0].name == "unsigned long");
+        };
+        if (override_type == "f32" || override_type == "u32" || override_type == "bytes" ||
+            override_type == "mutable-bytes") {
+            if (result || ! buffer_type(buffer_type, type))
+                return std::unexpected(Error {
+                    input.location.offset,
+                    "borrowed buffer override requires an input buffer type: " + type.canonical(),
+                    input.location.source });
+        }
+        if (override_type == "nullable-object") {
+            if (! result || ! document_.interface(type.name))
+                return std::unexpected(Error { input.location.offset,
+                                               "nullable-object requires an object result",
+                                               input.location.source });
+            type.nullable  = true;
+            value.nullable = true;
+            override_type  = {};
+        }
+        if (override_type == "f32")
+            buffer("slice<f32>", "slice<f32>");
+        else if (override_type == "u32")
+            buffer("slice<u32>", "slice<u32>");
+        else if (override_type == "bytes")
+            buffer("slice<byte>", "wasmto::BorrowedBytes");
+        else if (override_type == "mutable-bytes")
+            buffer("mut_ref<byte[]>", "mut_ref<byte[]>");
+        else if (override_type == "usize") {
+            value.cpp = "usize";
+            value.raw = "u32";
+        } else if (! override_type.empty())
+            return std::unexpected(
+                Error { 0, "unknown type override " + std::string(override_type) });
+        else if (type.name == "undefined" || type.name == "void") {
+            value.kind = BindingType::Void;
+            value.cpp  = "void";
+            value.raw  = "empty";
+        } else if (type.name == "boolean") {
+            value.cpp = value.raw = "bool";
+        } else if (type.name == "long" || type.name == "short" || type.name == "byte") {
+            value.cpp = value.raw = "i32";
+        } else if (type.name == "unsigned long" || type.name == "unsigned short" ||
+                   type.name == "octet") {
+            value.cpp = value.raw = "u32";
+        } else if (type.name == "float" || type.name == "unrestricted float") {
+            value.cpp = value.raw = "f32";
+        } else if (type.name == "double" || type.name == "unrestricted double") {
+            value.cpp = value.raw = "f64";
+        } else if (type.name == "long long" || type.name == "unsigned long long") {
+            if (output_.request.legacy_numbers)
+                value.cpp = value.raw = "double";
+            else if (result)
+                return std::unexpected(Error { input.location.offset,
+                                               "64-bit Number results are not supported",
+                                               input.location.source });
+            else {
+                if (! output_.request.fallible)
+                    return std::unexpected(Error { input.location.offset,
+                                                   "64-bit Number inputs require fallible bindings",
+                                                   input.location.source });
+                value.kind = BindingType::IntegerNumber;
+                value.cpp  = type.name == "long long" ? "i64" : "u64";
+                value.raw  = "f64";
+            }
+        } else if (type.name == "DOMString" || type.name == "USVString") {
+            value.kind = BindingType::String;
+            value.cpp  = result ? "String" : "ref<str>";
+            value.raw  = value.cpp;
+        } else if (type.name == "any" || type.name == "object") {
+            value.kind = BindingType::Object;
+            value.cpp = value.raw = "JsValue";
+        } else if (type.name == "Promise" && type.arguments.size() == 1) {
+            auto inner = this->type(type.arguments[0], {}, true);
+            if (! inner) return inner;
+            value.kind = BindingType::Promise;
+            value.cpp  = "Promise<" +
+                         (inner->kind == BindingType::Void ? std::string("JsValue") : inner->cpp) +
+                         ">";
+            value.raw  = "Promise<JsValue>";
+        } else if (type.name == "BufferSource")
+            buffer("slice<byte>", "slice<byte>");
+        else if (auto* dictionary = document_.dictionary(type.name)) {
+            if (dictionary->parent)
+                return std::unexpected(Error { input.location.offset,
+                                               "selected dictionary inheritance is not supported",
+                                               input.location.source });
+            for (auto& m : dictionary->members)
+                if (m.type.name != "boolean" && m.type.name != "unsigned long long")
+                    return std::unexpected(
+                        Error { input.location.offset,
+                                "selected dictionary member type is not supported",
+                                input.location.source });
+            value.kind = BindingType::Dictionary;
+            value.cpp  = dictionary->name;
+            value.raw  = "JsValue";
+            auto alias = output_.request.dictionary_aliases.find(value.cpp);
+            if (alias != output_.request.dictionary_aliases.end()) value.cpp = alias->second;
+            if (! std::ranges::any_of(output_.dictionaries, [&](auto& old) {
+                    return old.name == value.cpp;
+                }))
+                output_.dictionaries.push_back(
+                    ResolvedDictionary { value.cpp, dictionary->members });
+        } else if (auto* enumeration = document_.enumeration(type.name)) {
+            value.kind = BindingType::Enumeration;
+            value.cpp  = enumeration->name;
+            value.raw  = "String";
+            if (! std::ranges::any_of(output_.enumerations, [&](auto& old) {
+                    return old.name == type.name;
+                }))
+                output_.enumerations.push_back(*enumeration);
+        } else if (document_.interface(type.name) || type.name == "File" ||
+                   type.name == "ArrayBuffer" || type.name == "AsyncIterator") {
+            value.kind = BindingType::Object;
+            value.cpp  = type.name;
+            value.raw  = "JsValue";
+            objects_.insert(type.name);
+        } else
+            return std::unexpected(Error { input.location.offset,
+                                           "unsupported selected WebIDL type " + type.canonical(),
+                                           input.location.source });
+        if (value.nullable) {
+            if (value.kind != BindingType::Object &&
+                ! (result && value.kind == BindingType::String))
+                return std::unexpected(
+                    Error { 0, "unsupported nullable type " + type.canonical() });
+            value.cpp = "Option<" + value.cpp + ">";
+            if (result) value.raw = "Option<" + value.raw + ">";
+        }
+        return value;
+    }
+    auto run() -> std::expected<ResolvedBindings, Error> {
+        for (auto& name : output_.request.opaque_dependencies) {
+            auto dependency = type(Type { name });
+            if (! dependency || dependency->kind != BindingType::Object)
+                return std::unexpected(Error { 0, "invalid opaque dependency " + name });
+        }
+        for (auto& i : document_.interfaces) {
+            output_.source_interfaces.push_back(i.name);
+            bool dedicated = false;
+            for (auto& op : i.operations) {
+                if (output_.request.legacy_numbers)
+                    output_.source_operations.push_back(
+                        { i.name, op.name, op.result.canonical(), op.exposures });
+                dedicated = dedicated || std::ranges::find(op.exposures, "DedicatedWorker") !=
+                                             op.exposures.end();
+            }
+            if (dedicated) output_.dedicated_worker_interfaces.push_back(i.name);
+        }
+        for (auto& d : document_.dictionaries) output_.source_dictionaries.push_back(d.name);
+        for (auto& e : document_.enumerations) output_.source_enumerations.push_back(e.name);
+        std::set<std::string> identities, roots;
+
+        for (auto& root : output_.request.interfaces) {
+            if (! roots.insert(root).second)
+                return std::unexpected(Error { 0, "duplicate selected interface " + root });
+            auto expanded = expanded_interface(document_, root);
+            if (! expanded) return std::unexpected(expanded.error());
+            ResolvedInterface iface { root };
+            for (auto& selected : output_.request.members)
+                if (selected.owner == root) {
+                    Operation op;
+                    bool      getter  = false;
+                    auto      matches = std::vector<const Operation*> {};
+                    for (auto& candidate : expanded->operations)
+                        if (signature(candidate) == selected.signature ||
+                            candidate.name == selected.signature)
+                            matches.push_back(&candidate);
+                    if (matches.size() > 1)
+                        return std::unexpected(
+                            Error { 0, "ambiguous selected overload " + selected.signature });
+                    if (matches.size() == 1)
+                        op = *matches[0];
+                    else {
+                        auto attr = std::ranges::find_if(expanded->attributes, [&](auto& item) {
+                            return item.name == selected.signature;
+                        });
+                        if (attr == expanded->attributes.end()) {
+                            if (selected.signature == "entries()" && expanded->iterable)
+                                op = Operation { Type { "AsyncIterator" },
+                                                 "entries",
+                                                 {},
+                                                 expanded->iterable->exposures };
+                            else
+                                return std::unexpected(Error { 0,
+                                                               "missing selected member " + root +
+                                                                   "." + selected.signature });
+                        } else {
+                            op     = Operation { attr->type, attr->name, {}, attr->exposures };
+                            getter = true;
+                        }
+                    }
+                    auto cpp_name = selected.cpp_name.empty() ? snake(op.name) : selected.cpp_name;
+                    if (! identifier_path(cpp_name, '_'))
+                        return std::unexpected(Error { 0, "invalid C++ member name" });
+                    auto result = type(op.result, selected.result, true);
+                    if (! result) return std::unexpected(result.error());
+                    ResolvedMember method { root,
+                                            op.name,
+                                            cpp_name,
+                                            output_.request.partition + "_" + snake(root) + "_" +
+                                                cpp_name,
+                                            std::move(*result),
+                                            {},
+                                            op.exposures,
+                                            getter };
+                    if (! identities.insert(method.identity).second)
+                        return std::unexpected(
+                            Error { 0, "duplicate generated member " + method.identity });
+                    for (auto& arg : op.arguments) {
+                        auto        override   = selected.arguments.find(arg.name);
+                        auto        projection = std::string {};
+                        auto        input      = arg.type;
+                        auto        name       = arg.name;
+                        auto        defaulted  = arg.optional ? arg.default_value : std::string {};
+                        std::string mapping =
+                            override == selected.arguments.end() ? "" : override->second;
+                        if (mapping.starts_with("flatten:")) {
+                            projection       = mapping.substr(8);
+                            auto* dictionary = document_.dictionary(input.name);
+                            if (! dictionary)
+                                return std::unexpected(
+                                    Error { 0, "flatten requires a dictionary" });
+                            auto field = std::ranges::find_if(dictionary->members, [&](auto& m) {
+                                return m.name == projection;
+                            });
+                            if (field == dictionary->members.end())
+                                return std::unexpected(
+                                    Error { 0, "missing dictionary projection" });
+                            input     = field->type;
+                            name      = projection;
+                            defaulted = "0";
+                            mapping.clear();
+                        }
+                        auto resolved = type(input, mapping, false);
+                        if (! resolved) return std::unexpected(resolved.error());
+                        if (arg.optional && defaulted.empty())
+                            defaulted = resolved->nullable                          ? "{}"
+                                        : resolved->kind == BindingType::Dictionary ? "{}"
+                                                                                    : "0";
+                        method.arguments.push_back(
+                            ResolvedArgument { name, std::move(*resolved), defaulted, projection });
+                    }
+                    for (auto& [arg, override] : selected.arguments)
+                        if (! std::ranges::any_of(op.arguments, [&](auto& value) {
+                                return value.name == arg;
+                            }))
+                            return std::unexpected(
+                                Error { 0, "unknown overridden argument " + arg });
+                    if (! output_.request.legacy_numbers)
+                        output_.source_operations.push_back(
+                            { root, op.name, op.result.canonical(), op.exposures });
+                    if (method.result.kind == BindingType::Promise &&
+                        std::ranges::any_of(method.arguments, [](auto& a) {
+                            return a.type.kind == BindingType::Buffer &&
+                                   a.type.raw != "slice<byte>";
+                        }))
+                        return std::unexpected(
+                            Error { op.location.offset,
+                                    "borrowed buffers require synchronous operations",
+                                    op.location.source });
+                    iface.members.push_back(std::move(method));
+                }
+            for (auto& [owner, name] : output_.request.constants)
+                if (owner == root) {
+                    auto found = std::ranges::find_if(expanded->constants, [&](auto& c) {
+                        return c.name == name;
+                    });
+                    if (found == expanded->constants.end())
+                        return std::unexpected(Error { 0, "missing selected constant " + name });
+                    auto ct = type(found->type);
+                    if (! ct || ct->raw != "u32")
+                        return std::unexpected(Error { 0, "unsupported selected constant type" });
+                    iface.constants.push_back(*found);
+                }
+            output_.interfaces.push_back(std::move(iface));
+        }
+        for (auto& member : output_.request.members)
+            if (! std::ranges::any_of(output_.interfaces, [&](auto& i) {
+                    return i.name == member.owner;
+                }))
+                return std::unexpected(Error { 0, "member owner is not selected" });
+        for (auto& [owner, name] : output_.request.constants)
+            if (! roots.contains(owner))
+                return std::unexpected(Error { 0, "constant owner is not selected" });
+        for (auto& name : objects_)
+            if (! std::ranges::any_of(output_.interfaces, [&](auto& i) {
+                    return i.name == name;
+                }))
+                output_.opaque_types.push_back(name);
+        return std::move(output_);
+    }
+};
+namespace wasmto::webidl
+{
+auto resolve(const Document& document, GenerationRequest request)
+    -> std::expected<ResolvedBindings, Error> {
+    return BindingResolver(document, std::move(request)).run();
+}
+} // namespace wasmto::webidl
+auto cpp_result(const ResolvedType& type, bool fallible) -> std::string {
+    auto value = type.kind == BindingType::Void ? std::string("empty") : type.cpp;
+    return fallible ? "Result<" + value + ",JsError>" : type.cpp;
+}
+auto cpp_parameter(const ResolvedType& type) -> std::string {
+    return type.kind == BindingType::Object || type.kind == BindingType::Dictionary
+               ? "const " + type.cpp + "&"
+               : type.cpp;
+}
+auto base_cpp(std::string value) -> std::string {
+    return value.starts_with("Option<") ? value.substr(7, value.size() - 8) : value;
+}
+auto lifted(const ResolvedType& type, std::string value) -> std::string {
+    if (type.kind == BindingType::Object && base_cpp(type.cpp) != "JsValue")
+        return base_cpp(type.cpp) + "::from_raw(" + value + ".into_raw())";
+    if (type.kind == BindingType::Promise)
+        return type.cpp + "::from_raw(" + value + ".into_value().into_raw())";
+    if (type.kind == BindingType::Enumeration)
+        return "convert_" + snake(type.cpp) + "(" + value + ".as_str())";
+    if (type.cpp == "usize") return "usize(" + value + ".to_primitive())";
+    return value;
+}
+auto generate_module(const ResolvedBindings& bindings) -> std::string {
+    const auto&        r = bindings.request;
+    std::ostringstream out;
+    out << "// clang-format off\nmodule;\n#include <rstd/macro.hpp>\n\nexport module " << r.module
+        << ":" << r.partition
+        << ";\nimport rstd;\nimport wasmto;\nusing namespace rstd::prelude;\nusing namespace "
+           "rstd::literals;\n\nexport namespace "
+        << r.cpp_namespace << " {\n";
+    for (auto& name : bindings.opaque_types)
+        out << "struct " << name << "Tag;\nusing " << name << " = wasmto::Handle<" << name
+            << "Tag>;\n";
+    for (auto& e : bindings.enumerations) {
+        out << "enum class " << e.name << " {";
+        for (std::size_t i = 0; i < e.values.size(); ++i) {
+            if (i) out << ",";
+            auto n = snake(e.values[i]);
+            n[0]   = static_cast<char>(std::toupper(n[0]));
+            out << n;
+        }
+        out << "};\n";
+        out << "inline auto convert_" << snake(e.name) << "(ref<str> value)->" << e.name << " {\n";
+        for (auto& v : e.values) {
+            auto n = snake(v);
+            n[0]   = static_cast<char>(std::toupper(n[0]));
+            out << "if(value==" << cpp_string(v) << "_str)return " << e.name << "::" << n << ";\n";
+        }
+        out << "rstd::panic{\"Unknown WebIDL enum value\"};\n}\n";
+    }
+    for (auto& d : bindings.dictionaries) {
+        out << "class " << d.name << " {\npublic:\n";
+        for (auto& m : d.members) {
+            auto n       = snake(m.name);
+            auto boolean = m.type.name == "boolean";
+            auto cpp     = boolean ? "bool" : "double";
+            auto getter  = r.getters.find(m.name);
+            auto gn      = getter == r.getters.end() ? n + "_value" : getter->second;
+            out << "constexpr auto " << n << "(" << cpp << " value)->" << d.name << "& {" << n
+                << "_=value;return *this;}\n";
+            out << "constexpr auto " << gn << "()const->" << cpp << " {return " << n << "_;}\n";
+        }
+        out << "auto to_value()const->JsValue {auto result=JsValue::object();\n";
+        for (auto& m : d.members) {
+            auto n = snake(m.name);
+            out << "result.set_property(" << cpp_string(m.name)
+                << "_str, JsValue::" << (m.type.name == "boolean" ? "boolean(" : "number(f64(") << n
+                << "_" << (m.type.name == "boolean" ? ")" : "))") << ");\n";
+        }
+        out << "return result;}\nprivate:\n";
+        for (auto& m : d.members)
+            out << (m.type.name == "boolean" ? "bool" : "double") << " " << snake(m.name) << "_{"
+                << (m.default_value.empty() ? "0" : m.default_value) << "};\n";
+        out << "};\n";
+    }
+    for (auto& [alias, name] : r.dictionary_aliases)
+        out << "using " << alias << "=" << name << ";\n";
+    for (auto& i : bindings.interfaces)
+        out << "class " << i.name << ";\nstruct " << i.name << "Tag;\n";
+    out << "namespace " << r.partition << "_abi {\n#if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN\n";
+    for (auto& i : bindings.interfaces)
+        for (auto& m : i.members) {
+            out << "[[pmacro::attr(\"wasmto::bindgen\", import, method, "
+                << (m.getter ? "getter, " : "") << "js_name(" << cpp_string(m.name) << "))]]\nauto "
+                << m.identity << "(JsValue receiver";
+            for (auto& a : m.arguments)
+                out << "," << (a.projected_field.empty() ? a.type.raw : "JsValue") << " " << a.name;
+            auto raw = m.result.raw;
+            out << ")->"
+                << (r.fallible ? "Result<" + raw + ",JsError>"
+                               : (m.result.kind == BindingType::Void ? "void" : raw))
+                << ";\n";
+        }
+    out << "#endif\n}\n";
+    for (auto& i : bindings.interfaces) {
+        out << "class " << i.name << " {\npublic:\nexplicit " << i.name
+            << "(JsValue value):value_(rstd::move(value)){}\nexplicit " << i.name
+            << "(wasmto::Handle<" << i.name
+            << "Tag> value):value_(value.into_value()){}\nstatic auto from_raw(u32 value)->"
+            << i.name << " {return " << i.name
+            << "(JsValue::from_raw(value));}\nauto raw()const->u32{return value_.raw();}\nauto "
+               "value()const->const JsValue&{return value_;}\nauto into_value()->JsValue{return "
+               "rstd::move(value_);}\n";
+        for (auto& c : i.constants)
+            out << "inline static constexpr u32 " << c.name << "=u32(" << c.value << ");\n";
+        for (auto& m : i.members) {
+            out << "auto " << m.cpp_name << "(";
+            for (std::size_t j = 0; j < m.arguments.size(); ++j) {
+                auto& a = m.arguments[j];
+                if (j) out << ",";
+                out << cpp_parameter(a.type) << " " << a.name;
+                if (! a.default_value.empty())
+                    out << "="
+                        << (a.default_value == "null" ? std::string("{}")
+                            : a.type.kind == BindingType::Scalar ||
+                                    a.type.kind == BindingType::IntegerNumber
+                                ? a.type.cpp + "(" + a.default_value + ")"
+                                : a.default_value);
+            }
+            out << ")const->" << cpp_result(m.result, r.fallible) << ";\n";
+        }
+        out << "private:\nJsValue value_;\n};\n";
+    }
+    out << "#if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN\n";
+    for (auto& i : bindings.interfaces)
+        for (auto& m : i.members) {
+            out << "inline auto " << i.name << "::" << m.cpp_name << "(";
+            for (std::size_t j = 0; j < m.arguments.size(); ++j) {
+                if (j) out << ",";
+                auto& a = m.arguments[j];
+                out << cpp_parameter(a.type) << " " << a.name;
+            }
+            out << ")const->" << cpp_result(m.result, r.fallible) << " {\n";
+            for (auto& a : m.arguments) {
+                if (! a.projected_field.empty())
+                    out << "auto arg_" << a.name << "=JsValue::object();arg_" << a.name
+                        << ".set_property(" << cpp_string(a.projected_field)
+                        << "_str,JsValue::number(f64(" << a.name << ")));\n";
+                else if (a.type.kind == BindingType::IntegerNumber)
+                    out << "auto arg_" << a.name << "=wasmto::abi::safe_number(" << a.name
+                        << ");if(arg_" << a.name << ".is_err())return Err(rstd::move(arg_" << a.name
+                        << ").unwrap_err());\n";
+            }
+            out << (m.result.kind == BindingType::Void && ! r.fallible ? "" : "auto result=")
+                << r.partition << "_abi::" << m.identity << "(value_";
+            for (auto& a : m.arguments) {
+                out << ",";
+                if (! a.projected_field.empty())
+                    out << "arg_" << a.name;
+                else if (a.type.kind == BindingType::IntegerNumber)
+                    out << "*arg_" << a.name;
+                else if (a.type.kind == BindingType::Object) {
+                    if (a.type.nullable)
+                        out << a.name << ".is_some()?" << a.name << "->value():JsValue::null()";
+                    else
+                        out << a.name << (a.type.cpp == "JsValue" ? "" : ".value()");
+                } else if (a.type.kind == BindingType::Dictionary)
+                    out << a.name << ".to_value()";
+                else if (a.type.raw == "wasmto::BorrowedBytes")
+                    out << "wasmto::BorrowedBytes(" << a.name << ")";
+                else
+                    out << a.name;
+            }
+            out << ");\n";
+            if (r.fallible)
+                out << "if(result.is_err())return Err(rstd::move(result).unwrap_err());\n";
+            if (m.result.kind == BindingType::Void) {
+                if (r.fallible) out << "return Ok(empty{});\n";
+            } else if (m.result.nullable) {
+                out << "auto value="
+                    << (r.fallible ? "rstd::move(result).unwrap()" : "rstd::move(result)") << ";\n";
+                if (r.fallible)
+                    out << "if(value.is_none())return Ok(" << m.result.cpp << "{});return Ok(Some("
+                        << lifted(m.result, "rstd::move(*value)") << "));\n";
+                else
+                    out << "if(value.is_none())return None();return Some("
+                        << lifted(m.result, "rstd::move(*value)") << ");\n";
+            } else {
+                auto value = lifted(
+                    m.result, r.fallible ? "rstd::move(result).unwrap()" : "rstd::move(result)");
+                out << "return " << (r.fallible ? "Ok(" : "") << value << (r.fallible ? ")" : "")
+                    << ";\n";
+            }
+            out << "}\n";
+        }
+    out << r.compatibility_source << "\n#endif\n}\n// clang-format on\n";
+    return out.str();
+}
+auto module_metadata(const ResolvedBindings& b) -> std::string {
+    std::ostringstream out;
+    auto&              r = b.request;
+    out << "// clang-format off\nmodule;\n#include <array>\n#include <string_view>\nexport module "
+        << r.module << ":" << r.metadata_partition << ";\nexport namespace " << r.cpp_namespace
+        << "::" << r.metadata_partition << " {\ninline constexpr auto source=std::string_view("
+        << cpp_string(r.source)
+        << ");\nstruct Operation{std::string_view owner,name,result,exposure;};\n";
+    auto names = [&](std::string_view name, const auto& values) {
+        out << "inline constexpr auto " << name << "=std::array<std::string_view," << values.size()
+            << ">{\n";
+        for (auto& value : values) out << cpp_string(value) << ",\n";
+        out << "};\n";
+    };
+    names("interfaces", b.source_interfaces);
+    names("dictionaries", b.source_dictionaries);
+    names("enumerations", b.source_enumerations);
+    names("dedicated_worker_interfaces", b.dedicated_worker_interfaces);
+    out << "inline constexpr auto operations=std::array<Operation," << b.source_operations.size()
+        << ">{\n";
+    for (auto& m : b.source_operations) {
+        std::string exposures;
+        for (auto& e : m.exposures) {
+            if (! exposures.empty()) exposures += ",";
+            exposures += e;
+        }
+        out << "Operation{" << cpp_string(m.owner) << "," << cpp_string(m.name) << ","
+            << cpp_string(m.result) << "," << cpp_string(exposures) << "},\n";
+    }
+    out << "};\n}\n// clang-format on\n";
+    return out.str();
+}
+namespace wasmto::webidl
+{
+auto generate(const ResolvedBindings& bindings)
+    -> std::expected<std::vector<GeneratedFile>, Error> {
+    if (bindings.request.partition.empty())
+        return std::unexpected(Error { 0, "missing module partition" });
+    return std::vector<GeneratedFile> { { bindings.request.partition + ".cppm",
+                                          generate_module(bindings),
+                                          GeneratedFileKind::Bindings },
+                                        { bindings.request.metadata_partition + ".cppm",
+                                          module_metadata(bindings),
+                                          GeneratedFileKind::Metadata } };
+}
+} // namespace wasmto::webidl
+auto filesystem_request(const Document& document) -> GenerationRequest {
+    GenerationRequest r;
+    r.module             = "wasmto.web";
+    r.partition          = "filesystem";
+    r.cpp_namespace      = "wasmto::web";
+    r.source             = "https://fs.spec.whatwg.org/";
+    r.metadata_partition = "webidl";
+    r.legacy_numbers     = true;
+    r.dictionary_aliases = { { "FileSystemGetFileOptions", "FileSystemGetHandleOptions" },
+                             { "FileSystemGetDirectoryOptions", "FileSystemGetHandleOptions" } };
+    r.getters            = { { "create", "creates" },
+                             { "recursive", "recurses" },
+                             { "keepExistingData", "keeps_existing_data" } };
+    for (auto& i : document.interfaces) {
+        r.interfaces.push_back(i.name);
+        for (auto& op : i.operations) {
+            MemberSelection m { i.name, signature(op) };
+            if (i.name == "FileSystemSyncAccessHandle" &&
+                (op.name == "read" || op.name == "write")) {
+                m.arguments["options"] = "flatten:at";
+                m.result               = "usize";
+                if (op.name == "read") m.arguments["buffer"] = "mutable-bytes";
+            }
+            r.members.push_back(std::move(m));
+        }
+        for (auto& a : i.attributes) r.members.push_back(MemberSelection { i.name, a.name });
+        if (i.iterable) r.members.push_back(MemberSelection { i.name, "entries()" });
+    }
+    r.opaque_dependencies  = { "ArrayBuffer" };
+    r.compatibility_source = R"cpp(
+namespace filesystem_abi {
+extern "C" [[clang::import_module("wasmto"),clang::import_name("__wasmto_runtime_storage_manager")]] auto storage_manager()->rstd::uint32_t;
+extern "C" [[clang::import_module("wasmto"),clang::import_name("__wasmto_runtime_file_array_buffer")]] auto file_array_buffer(rstd::uint32_t)->rstd::uint32_t;
+}
+inline auto storage_manager()->StorageManager{return StorageManager::from_raw(u32(filesystem_abi::storage_manager()));}
+inline auto get_directory(const StorageManager& storage)->Promise<FileSystemDirectoryHandle>{return storage.get_directory();}
+inline auto array_buffer(const File& file)->Promise<ArrayBuffer>{return Promise<ArrayBuffer>::from_raw(u32(filesystem_abi::file_array_buffer(file.raw().to_primitive())));}
+)cpp";
+    return r;
+}
+auto wasmto::webidl::generate(const Document& document) -> std::expected<GeneratedSources, Error> {
+    auto valid = validate_filesystem_contract(document);
+    if (! valid) return std::unexpected(valid.error());
+    auto resolved = resolve(document, filesystem_request(document));
+    if (! resolved) return std::unexpected(resolved.error());
+    auto files = generate(*resolved);
+    if (! files) return std::unexpected(files.error());
+    return GeneratedSources { std::move((*files)[0].content), std::move((*files)[1].content) };
 }

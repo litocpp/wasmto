@@ -6,6 +6,7 @@ export module wasmto;
 import rstd;
 
 using namespace rstd::prelude;
+using namespace rstd::literals;
 
 namespace wasmto::abi
 {
@@ -23,6 +24,28 @@ void drop_handle(rstd::uint32_t handle) noexcept;
 
 auto __rstd_alloc(rstd::size_t size, rstd::size_t alignment) -> void*;
 void __rstd_dealloc(void* pointer, rstd::size_t size, rstd::size_t alignment);
+
+#if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
+#define WASMTO_VALUE_IMPORT(name) [[clang::import_module("wasmto"), clang::import_name(name)]]
+#else
+#define WASMTO_VALUE_IMPORT(name)
+#endif
+WASMTO_VALUE_IMPORT("__wasmto_runtime_object") auto object() -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_number") auto number(double value) -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_error")
+auto error(rstd::uint32_t ptr, rstd::uint32_t len) -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_property")
+auto property(rstd::uint32_t handle, rstd::uint32_t ptr, rstd::uint32_t len) -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_set_property")
+void set_property(rstd::uint32_t handle,
+                  rstd::uint32_t ptr,
+                  rstd::uint32_t len,
+                  rstd::uint32_t value);
+WASMTO_VALUE_IMPORT("__wasmto_runtime_as_bool")
+auto as_bool(rstd::uint32_t handle) -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_as_string")
+auto as_string(rstd::uint32_t handle) -> rstd::uint64_t;
+#undef WASMTO_VALUE_IMPORT
 }
 
 } // namespace wasmto::abi
@@ -30,8 +53,25 @@ void __rstd_dealloc(void* pointer, rstd::size_t size, rstd::size_t alignment);
 export namespace wasmto
 {
 
+static_assert(sizeof(f32) == 4 && alignof(f32) == 4);
+static_assert(sizeof(u32) == 4 && alignof(u32) == 4);
+static_assert(rstd::bit_cast<float>(1.0_f32) == 1.0f);
+static_assert(rstd::bit_cast<rstd::uint32_t>(0x80000000_u32) == 0x80000000u);
+
 class JsValue {
 public:
+    static auto object() -> JsValue { return from_raw(u32(abi::object())); }
+    static auto number(f64 value) -> JsValue {
+        return from_raw(u32(abi::number(value.to_primitive())));
+    }
+    static auto error(ref<str> message) -> JsValue;
+    auto        property(ref<str> name) const -> JsValue;
+    void        set_property(ref<str> name, const JsValue& value) const;
+    auto        as_bool() const -> Option<bool> {
+        auto value = abi::as_bool(raw().to_primitive());
+        return value == 0 ? Option<bool> {} : Some(value == 2);
+    }
+    auto                  as_string() const -> Option<String>;
     static constexpr auto undefined() noexcept -> JsValue { return JsValue(u32 {}); }
     static constexpr auto null() noexcept -> JsValue { return JsValue(u32(1)); }
     static constexpr auto boolean(bool value) noexcept -> JsValue {
@@ -105,6 +145,16 @@ public:
 
 private:
     JsValue value_;
+};
+
+class BorrowedBytes {
+public:
+    explicit BorrowedBytes(slice<byte> value) noexcept: value_(value) {}
+    auto as_raw_ptr() const noexcept { return value_.as_raw_ptr(); }
+    auto len() const noexcept { return value_.len(); }
+
+private:
+    slice<byte> value_;
 };
 
 template<typename T>
@@ -214,6 +264,38 @@ void free_buffer(OwnedBuffer buffer) noexcept {
     __rstd_dealloc(data, buffer.length.to_primitive(), alignof(u8));
 }
 
+} // namespace abi
+
+inline auto JsValue::error(ref<str> message) -> JsValue {
+    auto pointer = static_cast<rstd::uint32_t>(
+        reinterpret_cast<rstd::uintptr_t>(message.as_bytes().as_raw_ptr()));
+    return from_raw(u32(abi::error(pointer, message.len().to_primitive())));
+}
+inline auto JsValue::property(ref<str> name) const -> JsValue {
+    auto pointer = static_cast<rstd::uint32_t>(
+        reinterpret_cast<rstd::uintptr_t>(name.as_bytes().as_raw_ptr()));
+    return from_raw(u32(abi::property(raw().to_primitive(), pointer, name.len().to_primitive())));
+}
+inline void JsValue::set_property(ref<str> name, const JsValue& value) const {
+    auto pointer = static_cast<rstd::uint32_t>(
+        reinterpret_cast<rstd::uintptr_t>(name.as_bytes().as_raw_ptr()));
+    abi::set_property(
+        raw().to_primitive(), pointer, name.len().to_primitive(), value.raw().to_primitive());
+}
+inline auto JsValue::as_string() const -> Option<String> {
+    auto value = abi::as_string(raw().to_primitive());
+    return value == 0 ? Option<String> {} : Some(abi::take_utf8(value));
+}
+
+namespace abi
+{
+template<typename T>
+auto safe_number(T value) -> Result<f64, JsError> {
+    auto number = as_cast<f64>(value);
+    if (number > 9007199254740991.0_f64 || number < -9007199254740991.0_f64)
+        return Err(JsError(JsValue::error("Integer exceeds JavaScript's exact range"_str)));
+    return Ok(number);
+}
 } // namespace abi
 
 [[pmacro::attr("wasmto::bindgen", import, js_namespace("performance"), js_name("now"))]]

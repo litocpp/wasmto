@@ -13,8 +13,11 @@ sources = [
   "src/lib.cppm",
   "src/generated/filesystem.cppm",
   "src/generated/webidl.cppm",
+  "src/generated/webgl.cppm",
+  "src/generated/webgl_metadata.cppm",
 ]
 
 [dependencies]
 rstd-std = { workspace = true, pub = true }
 wasmto = { workspace = true, pub = true }
+wasmto-macro = { workspace = true }

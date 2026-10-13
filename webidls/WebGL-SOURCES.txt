@@ -1,0 +1,8 @@
+KhronosGroup/WebGL commit 714857a28445e8f5d8d6ae1c78498578009534d8.
+
+These IDL snapshots retain their upstream copyright and license.
+
+webgl.idl: https://github.com/KhronosGroup/WebGL/blob/714857a28445e8f5d8d6ae1c78498578009534d8/specs/latest/1.0/webgl.idl
+sha256: 6fd554ada298aadba00674dddf865ecf7ebaeab87b7d9d550bcdd022c626cad3
+webgl2.idl: https://github.com/KhronosGroup/WebGL/blob/714857a28445e8f5d8d6ae1c78498578009534d8/specs/latest/2.0/webgl2.idl
+sha256: 6f1a1aa66a5f06c54098d27d8c32ce8683b41657b63a55ac8c1187227c050abf

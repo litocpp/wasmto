@@ -325,9 +325,14 @@ auto wasm_type(wasmto::metadata::AbiType type, bool result = false) -> std::vect
     case AbiType::F32: return { ValueType::F32 };
     case AbiType::F64: return { ValueType::F64 };
     case AbiType::String:
+    case AbiType::NullableString:
     case AbiType::Bytes:
         return result ? std::vector<ValueType> { ValueType::I64 }
                       : std::vector<ValueType> { ValueType::I32, ValueType::I32 };
+    case AbiType::BorrowedBytes:
+    case AbiType::F32Slice:
+    case AbiType::U32Slice:
+    case AbiType::MutableBytes: return { ValueType::I32, ValueType::I32 };
     case AbiType::Bool:
     case AbiType::I32:
     case AbiType::U32:
@@ -379,6 +384,26 @@ auto validate_bindings(const Module& module, std::vector<wasmto::metadata::Bindi
         if (index != 0 && records[index - 1].identity == record.identity) {
             return fail(0, "binding metadata contains a duplicate identity");
         }
+        if (wasmto::metadata::borrowed_buffer(record.result))
+            return fail(0, "borrowed buffer results are unsupported");
+        if (record.result == wasmto::metadata::AbiType::NullableString &&
+            (record.kind != wasmto::metadata::RecordKind::Import ||
+             ! (record.flags & wasmto::metadata::BindingFlag::Optional)))
+            return fail(0, "nullable strings require optional import results");
+        for (auto argument : record.arguments) {
+            if (argument == wasmto::metadata::AbiType::NullableString)
+                return fail(0, "nullable string arguments are unsupported");
+            if (wasmto::metadata::borrowed_buffer(argument) &&
+                (record.kind != wasmto::metadata::RecordKind::Import ||
+                 record.result == wasmto::metadata::AbiType::Promise ||
+                 (record.flags & wasmto::metadata::BindingFlag::Async)))
+                return fail(0, "borrowed buffers require synchronous imports");
+        }
+        if ((record.flags & wasmto::metadata::BindingFlag::Getter) &&
+            (! (record.flags & wasmto::metadata::BindingFlag::Method) ||
+             record.arguments.size() != 1 ||
+             record.arguments[0] != wasmto::metadata::AbiType::JsValue))
+            return fail(0, "getter requires a JsValue receiver");
         const FunctionType* type = nullptr;
         if (record.kind == wasmto::metadata::RecordKind::Import) {
             for (auto function = std::size_t {}; function < module.imports.size(); ++function) {

@@ -16,7 +16,7 @@ export namespace wasmto::metadata
 
 inline constexpr std::string_view BINDING_SECTION_NAME = "wasmto_bindings";
 inline constexpr std::uint16_t    SCHEMA_MAJOR         = 1;
-inline constexpr std::uint16_t    SCHEMA_MINOR         = 0;
+inline constexpr std::uint16_t    SCHEMA_MINOR         = 1;
 inline constexpr std::size_t      MAX_RECORD_SIZE      = 1024 * 1024;
 inline constexpr std::size_t      MAX_STRING_SIZE      = 64 * 1024;
 inline constexpr std::size_t      MAX_RECORDS          = 4096;
@@ -40,6 +40,11 @@ enum class AbiType : std::uint8_t
     Bytes,
     JsValue,
     Promise,
+    BorrowedBytes,
+    F32Slice,
+    U32Slice,
+    MutableBytes,
+    NullableString,
 };
 
 enum BindingFlag : std::uint8_t
@@ -48,6 +53,7 @@ enum BindingFlag : std::uint8_t
     Optional = 1 << 1,
     Result   = 1 << 2,
     Async    = 1 << 3,
+    Getter   = 1 << 4,
 };
 
 struct BindingRecord {
@@ -87,8 +93,18 @@ struct Error {
 auto encode(const BindingRecord& record) -> std::expected<std::vector<std::uint8_t>, Error>;
 auto decode(std::span<const std::uint8_t> bytes)
     -> std::expected<std::vector<BindingRecord>, Error>;
-auto assembly_bytes(std::span<const std::uint8_t> bytes) -> std::string;
-auto abi_name(AbiType type) noexcept -> std::string_view;
+auto           assembly_bytes(std::span<const std::uint8_t> bytes) -> std::string;
+auto           abi_name(AbiType type) noexcept -> std::string_view;
+constexpr auto borrowed_buffer(AbiType type) noexcept -> bool {
+    return type == AbiType::BorrowedBytes || type == AbiType::F32Slice ||
+           type == AbiType::U32Slice || type == AbiType::MutableBytes;
+}
+constexpr auto buffer_argument(AbiType type) noexcept -> bool {
+    return type == AbiType::Bytes || borrowed_buffer(type);
+}
+constexpr auto buffer_element_size(AbiType type) noexcept -> std::uint32_t {
+    return type == AbiType::F32Slice || type == AbiType::U32Slice ? 4 : 1;
+}
 
 } // namespace wasmto::metadata
 
@@ -167,13 +183,13 @@ auto valid_kind(RecordKind kind) noexcept -> bool {
 }
 
 auto valid_flags(std::uint8_t flags) noexcept -> bool {
-    constexpr auto known =
-        BindingFlag::Method | BindingFlag::Optional | BindingFlag::Result | BindingFlag::Async;
+    constexpr auto known = BindingFlag::Method | BindingFlag::Optional | BindingFlag::Result |
+                           BindingFlag::Async | BindingFlag::Getter;
     return (flags & ~known) == 0;
 }
 
 auto valid_abi(AbiType type) noexcept -> bool {
-    return static_cast<std::uint8_t>(type) <= static_cast<std::uint8_t>(AbiType::Promise);
+    return static_cast<std::uint8_t>(type) <= static_cast<std::uint8_t>(AbiType::NullableString);
 }
 
 auto encode(const BindingRecord& record) -> std::expected<std::vector<std::uint8_t>, Error> {
@@ -386,6 +402,11 @@ auto abi_name(AbiType type) noexcept -> std::string_view {
     case AbiType::Bytes: return "bytes";
     case AbiType::JsValue: return "js-value";
     case AbiType::Promise: return "promise";
+    case AbiType::BorrowedBytes: return "borrowed-bytes";
+    case AbiType::F32Slice: return "f32-slice";
+    case AbiType::U32Slice: return "u32-slice";
+    case AbiType::MutableBytes: return "mutable-bytes";
+    case AbiType::NullableString: return "nullable-string";
     }
     return "unknown";
 }

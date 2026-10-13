@@ -3,319 +3,287 @@ module;
 #include <rstd/macro.hpp>
 
 export module wasmto.web:filesystem;
-
 import rstd;
 import wasmto;
-
 using namespace rstd::prelude;
+using namespace rstd::literals;
 
-namespace wasmto::web::abi
-{
-
-extern "C" {
-#if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
-#define WASMTO_WEB_IMPORT(name) [[clang::import_module("wasmto"), clang::import_name(name)]]
-#else
-#define WASMTO_WEB_IMPORT(name)
-#endif
-WASMTO_WEB_IMPORT("__wasmto_runtime_storage_manager")
-auto storage_manager() noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_storage_get_directory")
-auto storage_get_directory(rstd::uint32_t storage) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_handle_kind")
-auto handle_kind(rstd::uint32_t handle) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_handle_name")
-auto handle_name(rstd::uint32_t handle) noexcept -> rstd::uint64_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_directory_get_directory_handle")
-auto directory_get_directory_handle(rstd::uint32_t directory,
-                                    rstd::uint32_t pointer,
-                                    rstd::uint32_t length,
-                                    rstd::uint32_t create) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_directory_get_file_handle")
-auto directory_get_file_handle(rstd::uint32_t directory,
-                               rstd::uint32_t pointer,
-                               rstd::uint32_t length,
-                               rstd::uint32_t create) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_directory_remove_entry")
-auto directory_remove_entry(rstd::uint32_t directory,
-                            rstd::uint32_t pointer,
-                            rstd::uint32_t length,
-                            rstd::uint32_t recursive) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_directory_entries")
-auto directory_entries(rstd::uint32_t directory) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_file_get_file")
-auto file_get_file(rstd::uint32_t file) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_file_create_writable")
-auto file_create_writable(rstd::uint32_t file, rstd::uint32_t keep_existing_data) noexcept
-    -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_file_create_sync_access_handle")
-auto file_create_sync_access_handle(rstd::uint32_t file) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_writable_write")
-auto writable_write(rstd::uint32_t stream,
-                    rstd::uint32_t pointer,
-                    rstd::uint32_t length) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_writable_seek")
-auto writable_seek(rstd::uint32_t stream, double position) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_writable_truncate")
-auto writable_truncate(rstd::uint32_t stream, double size) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_writable_close")
-auto writable_close(rstd::uint32_t stream) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_file_array_buffer")
-auto file_array_buffer(rstd::uint32_t file) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_sync_get_size")
-auto sync_get_size(rstd::uint32_t handle) noexcept -> double;
-WASMTO_WEB_IMPORT("__wasmto_runtime_sync_read")
-auto sync_read(rstd::uint32_t handle,
-               rstd::uint32_t pointer,
-               rstd::uint32_t length,
-               double         at) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_sync_write")
-auto sync_write(rstd::uint32_t handle,
-                rstd::uint32_t pointer,
-                rstd::uint32_t length,
-                double         at) noexcept -> rstd::uint32_t;
-WASMTO_WEB_IMPORT("__wasmto_runtime_sync_truncate")
-void sync_truncate(rstd::uint32_t handle, double size) noexcept;
-WASMTO_WEB_IMPORT("__wasmto_runtime_sync_flush")
-void sync_flush(rstd::uint32_t handle) noexcept;
-WASMTO_WEB_IMPORT("__wasmto_runtime_sync_close")
-void sync_close(rstd::uint32_t handle) noexcept;
-#undef WASMTO_WEB_IMPORT
-}
-
-} // namespace wasmto::web::abi
-
-export namespace wasmto::web
-{
-
-enum class FileSystemHandleKind { File, Directory };
-
-struct StorageManagerTag;
-struct FileSystemDirectoryHandleTag;
-struct FileSystemFileHandleTag;
-struct FileSystemWritableFileStreamTag;
-struct FileSystemSyncAccessHandleTag;
-struct FileTag;
+export namespace wasmto::web {
 struct ArrayBufferTag;
+using ArrayBuffer = wasmto::Handle<ArrayBufferTag>;
 struct AsyncIteratorTag;
-
-using StorageManager = Handle<StorageManagerTag>;
-using File = Handle<FileTag>;
-using ArrayBuffer = Handle<ArrayBufferTag>;
-using AsyncIterator = Handle<AsyncIteratorTag>;
-
-class FileSystemDirectoryHandle;
-class FileSystemFileHandle;
-class FileSystemWritableFileStream;
-class FileSystemSyncAccessHandle;
-
-class FileSystemGetHandleOptions {
-public:
-    constexpr auto create(bool value) noexcept -> FileSystemGetHandleOptions& {
-        create_ = value;
-        return *this;
-    }
-    constexpr auto creates() const noexcept -> bool { return create_; }
-
-private:
-    bool create_ { false };
-};
-
-using FileSystemGetFileOptions = FileSystemGetHandleOptions;
-using FileSystemGetDirectoryOptions = FileSystemGetHandleOptions;
-
-class FileSystemRemoveOptions {
-public:
-    constexpr auto recursive(bool value) noexcept -> FileSystemRemoveOptions& {
-        recursive_ = value;
-        return *this;
-    }
-    constexpr auto recurses() const noexcept -> bool { return recursive_; }
-
-private:
-    bool recursive_ { false };
-};
-
+using AsyncIterator = wasmto::Handle<AsyncIteratorTag>;
+struct FileTag;
+using File = wasmto::Handle<FileTag>;
+enum class FileSystemHandleKind {File,Directory};
+inline auto convert_file_system_handle_kind(ref<str> value)->FileSystemHandleKind {
+if(value=="file"_str)return FileSystemHandleKind::File;
+if(value=="directory"_str)return FileSystemHandleKind::Directory;
+rstd::panic{"Unknown WebIDL enum value"};
+}
 class FileSystemCreateWritableOptions {
 public:
-    constexpr auto keep_existing_data(bool value) noexcept -> FileSystemCreateWritableOptions& {
-        keep_existing_data_ = value;
-        return *this;
-    }
-    constexpr auto keeps_existing_data() const noexcept -> bool { return keep_existing_data_; }
-
+constexpr auto keep_existing_data(bool value)->FileSystemCreateWritableOptions& {keep_existing_data_=value;return *this;}
+constexpr auto keeps_existing_data()const->bool {return keep_existing_data_;}
+auto to_value()const->JsValue {auto result=JsValue::object();
+result.set_property("keepExistingData"_str, JsValue::boolean(keep_existing_data_));
+return result;}
 private:
-    bool keep_existing_data_ { false };
+bool keep_existing_data_{false};
 };
-
-auto string_pointer(ref<str> value) noexcept -> u32 {
-    return u32(static_cast<rstd::uint32_t>(
-        reinterpret_cast<rstd::uintptr_t>(value.as_bytes().as_raw_ptr())));
+class FileSystemGetHandleOptions {
+public:
+constexpr auto create(bool value)->FileSystemGetHandleOptions& {create_=value;return *this;}
+constexpr auto creates()const->bool {return create_;}
+auto to_value()const->JsValue {auto result=JsValue::object();
+result.set_property("create"_str, JsValue::boolean(create_));
+return result;}
+private:
+bool create_{false};
+};
+class FileSystemRemoveOptions {
+public:
+constexpr auto recursive(bool value)->FileSystemRemoveOptions& {recursive_=value;return *this;}
+constexpr auto recurses()const->bool {return recursive_;}
+auto to_value()const->JsValue {auto result=JsValue::object();
+result.set_property("recursive"_str, JsValue::boolean(recursive_));
+return result;}
+private:
+bool recursive_{false};
+};
+using FileSystemGetDirectoryOptions=FileSystemGetHandleOptions;
+using FileSystemGetFileOptions=FileSystemGetHandleOptions;
+class StorageManager;
+struct StorageManagerTag;
+class FileSystemHandle;
+struct FileSystemHandleTag;
+class FileSystemFileHandle;
+struct FileSystemFileHandleTag;
+class FileSystemDirectoryHandle;
+struct FileSystemDirectoryHandleTag;
+class FileSystemWritableFileStream;
+struct FileSystemWritableFileStreamTag;
+class FileSystemSyncAccessHandle;
+struct FileSystemSyncAccessHandleTag;
+namespace filesystem_abi {
+#if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("getDirectory"))]]
+auto filesystem_storage_manager_get_directory(JsValue receiver)->Promise<JsValue>;
+[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("kind"))]]
+auto filesystem_file_system_handle_kind(JsValue receiver)->String;
+[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("name"))]]
+auto filesystem_file_system_handle_name(JsValue receiver)->String;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("getFile"))]]
+auto filesystem_file_system_file_handle_get_file(JsValue receiver)->Promise<JsValue>;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("createWritable"))]]
+auto filesystem_file_system_file_handle_create_writable(JsValue receiver,JsValue options)->Promise<JsValue>;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("createSyncAccessHandle"))]]
+auto filesystem_file_system_file_handle_create_sync_access_handle(JsValue receiver)->Promise<JsValue>;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("getFileHandle"))]]
+auto filesystem_file_system_directory_handle_get_file_handle(JsValue receiver,ref<str> name,JsValue options)->Promise<JsValue>;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("getDirectoryHandle"))]]
+auto filesystem_file_system_directory_handle_get_directory_handle(JsValue receiver,ref<str> name,JsValue options)->Promise<JsValue>;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("removeEntry"))]]
+auto filesystem_file_system_directory_handle_remove_entry(JsValue receiver,ref<str> name,JsValue options)->Promise<JsValue>;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("entries"))]]
+auto filesystem_file_system_directory_handle_entries(JsValue receiver)->JsValue;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("write"))]]
+auto filesystem_file_system_writable_file_stream_write(JsValue receiver,slice<byte> data)->Promise<JsValue>;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("seek"))]]
+auto filesystem_file_system_writable_file_stream_seek(JsValue receiver,double position)->Promise<JsValue>;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("truncate"))]]
+auto filesystem_file_system_writable_file_stream_truncate(JsValue receiver,double size)->Promise<JsValue>;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("close"))]]
+auto filesystem_file_system_writable_file_stream_close(JsValue receiver)->Promise<JsValue>;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("read"))]]
+auto filesystem_file_system_sync_access_handle_read(JsValue receiver,mut_ref<byte[]> buffer,JsValue at)->u32;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("write"))]]
+auto filesystem_file_system_sync_access_handle_write(JsValue receiver,slice<byte> buffer,JsValue at)->u32;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("getSize"))]]
+auto filesystem_file_system_sync_access_handle_get_size(JsValue receiver)->double;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("truncate"))]]
+auto filesystem_file_system_sync_access_handle_truncate(JsValue receiver,double newSize)->void;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("flush"))]]
+auto filesystem_file_system_sync_access_handle_flush(JsValue receiver)->void;
+[[pmacro::attr("wasmto::bindgen", import, method, js_name("close"))]]
+auto filesystem_file_system_sync_access_handle_close(JsValue receiver)->void;
+#endif
 }
-
+class StorageManager {
+public:
+explicit StorageManager(JsValue value):value_(rstd::move(value)){}
+explicit StorageManager(wasmto::Handle<StorageManagerTag> value):value_(value.into_value()){}
+static auto from_raw(u32 value)->StorageManager {return StorageManager(JsValue::from_raw(value));}
+auto raw()const->u32{return value_.raw();}
+auto value()const->const JsValue&{return value_;}
+auto into_value()->JsValue{return rstd::move(value_);}
+auto get_directory()const->Promise<FileSystemDirectoryHandle>;
+private:
+JsValue value_;
+};
 class FileSystemHandle {
 public:
-    explicit FileSystemHandle(JsValue value) noexcept: value_(rstd::move(value)) {}
-    auto kind() const noexcept -> FileSystemHandleKind {
-        return abi::handle_kind(value_.raw().to_primitive()) == 0 ? FileSystemHandleKind::File
-                                                                  : FileSystemHandleKind::Directory;
-    }
-    auto name() const -> String {
-        return wasmto::abi::take_utf8(abi::handle_name(value_.raw().to_primitive()));
-    }
-
+explicit FileSystemHandle(JsValue value):value_(rstd::move(value)){}
+explicit FileSystemHandle(wasmto::Handle<FileSystemHandleTag> value):value_(value.into_value()){}
+static auto from_raw(u32 value)->FileSystemHandle {return FileSystemHandle(JsValue::from_raw(value));}
+auto raw()const->u32{return value_.raw();}
+auto value()const->const JsValue&{return value_;}
+auto into_value()->JsValue{return rstd::move(value_);}
+auto kind()const->FileSystemHandleKind;
+auto name()const->String;
 private:
-    JsValue value_;
+JsValue value_;
 };
-
-class FileSystemDirectoryHandle {
-public:
-    explicit FileSystemDirectoryHandle(Handle<FileSystemDirectoryHandleTag> handle) noexcept
-        : handle_(rstd::move(handle)) {}
-    static auto from_raw(u32 value) noexcept -> FileSystemDirectoryHandle {
-        return FileSystemDirectoryHandle(Handle<FileSystemDirectoryHandleTag>::from_raw(value));
-    }
-    auto raw() const noexcept -> u32 { return handle_.raw(); }
-    auto get_directory_handle(ref<str> name,
-                              const FileSystemGetDirectoryOptions& options = {}) const
-        -> Promise<FileSystemDirectoryHandle> {
-        return Promise<FileSystemDirectoryHandle>::from_raw(u32(abi::directory_get_directory_handle(
-            raw().to_primitive(),
-            string_pointer(name).to_primitive(),
-            name.len().to_primitive(),
-            options.creates() ? 1U : 0U)));
-    }
-    auto get_file_handle(ref<str> name, const FileSystemGetFileOptions& options = {}) const
-        -> Promise<FileSystemFileHandle>;
-    auto remove_entry(ref<str> name, const FileSystemRemoveOptions& options = {}) const
-        -> Promise<JsValue> {
-        return Promise<JsValue>::from_raw(u32(abi::directory_remove_entry(
-            raw().to_primitive(),
-            string_pointer(name).to_primitive(),
-            name.len().to_primitive(),
-            options.recurses() ? 1U : 0U)));
-    }
-    auto entries() const -> AsyncIterator {
-        return AsyncIterator::from_raw(u32(abi::directory_entries(raw().to_primitive())));
-    }
-
-private:
-    Handle<FileSystemDirectoryHandleTag> handle_;
-};
-
 class FileSystemFileHandle {
 public:
-    explicit FileSystemFileHandle(Handle<FileSystemFileHandleTag> handle) noexcept
-        : handle_(rstd::move(handle)) {}
-    static auto from_raw(u32 value) noexcept -> FileSystemFileHandle {
-        return FileSystemFileHandle(Handle<FileSystemFileHandleTag>::from_raw(value));
-    }
-    auto raw() const noexcept -> u32 { return handle_.raw(); }
-    auto get_file() const -> Promise<File> {
-        return Promise<File>::from_raw(u32(abi::file_get_file(raw().to_primitive())));
-    }
-    auto create_writable(const FileSystemCreateWritableOptions& options = {}) const
-        -> Promise<FileSystemWritableFileStream>;
-    auto create_sync_access_handle() const -> Promise<FileSystemSyncAccessHandle>;
-
+explicit FileSystemFileHandle(JsValue value):value_(rstd::move(value)){}
+explicit FileSystemFileHandle(wasmto::Handle<FileSystemFileHandleTag> value):value_(value.into_value()){}
+static auto from_raw(u32 value)->FileSystemFileHandle {return FileSystemFileHandle(JsValue::from_raw(value));}
+auto raw()const->u32{return value_.raw();}
+auto value()const->const JsValue&{return value_;}
+auto into_value()->JsValue{return rstd::move(value_);}
+auto get_file()const->Promise<File>;
+auto create_writable(const FileSystemCreateWritableOptions& options={})const->Promise<FileSystemWritableFileStream>;
+auto create_sync_access_handle()const->Promise<FileSystemSyncAccessHandle>;
 private:
-    Handle<FileSystemFileHandleTag> handle_;
+JsValue value_;
 };
-
-inline auto FileSystemDirectoryHandle::get_file_handle(
-    ref<str> name, const FileSystemGetFileOptions& options) const -> Promise<FileSystemFileHandle> {
-    return Promise<FileSystemFileHandle>::from_raw(u32(abi::directory_get_file_handle(
-        raw().to_primitive(),
-        string_pointer(name).to_primitive(),
-        name.len().to_primitive(),
-        options.creates() ? 1U : 0U)));
-}
-
+class FileSystemDirectoryHandle {
+public:
+explicit FileSystemDirectoryHandle(JsValue value):value_(rstd::move(value)){}
+explicit FileSystemDirectoryHandle(wasmto::Handle<FileSystemDirectoryHandleTag> value):value_(value.into_value()){}
+static auto from_raw(u32 value)->FileSystemDirectoryHandle {return FileSystemDirectoryHandle(JsValue::from_raw(value));}
+auto raw()const->u32{return value_.raw();}
+auto value()const->const JsValue&{return value_;}
+auto into_value()->JsValue{return rstd::move(value_);}
+auto get_file_handle(ref<str> name,const FileSystemGetHandleOptions& options={})const->Promise<FileSystemFileHandle>;
+auto get_directory_handle(ref<str> name,const FileSystemGetHandleOptions& options={})const->Promise<FileSystemDirectoryHandle>;
+auto remove_entry(ref<str> name,const FileSystemRemoveOptions& options={})const->Promise<JsValue>;
+auto entries()const->AsyncIterator;
+private:
+JsValue value_;
+};
 class FileSystemWritableFileStream {
 public:
-    explicit FileSystemWritableFileStream(Handle<FileSystemWritableFileStreamTag> handle) noexcept
-        : handle_(rstd::move(handle)) {}
-    static auto from_raw(u32 value) noexcept -> FileSystemWritableFileStream {
-        return FileSystemWritableFileStream(
-            Handle<FileSystemWritableFileStreamTag>::from_raw(value));
-    }
-    auto raw() const noexcept -> u32 { return handle_.raw(); }
-    auto write(slice<byte> bytes) const -> Promise<JsValue> {
-        auto pointer = u32(static_cast<rstd::uint32_t>(
-            reinterpret_cast<rstd::uintptr_t>(bytes.as_raw_ptr())));
-        return Promise<JsValue>::from_raw(u32(abi::writable_write(
-            raw().to_primitive(), pointer.to_primitive(), bytes.len().to_primitive())));
-    }
-    auto seek(double position) const -> Promise<JsValue> {
-        return Promise<JsValue>::from_raw(
-            u32(abi::writable_seek(raw().to_primitive(), position)));
-    }
-    auto truncate(double size) const -> Promise<JsValue> {
-        return Promise<JsValue>::from_raw(
-            u32(abi::writable_truncate(raw().to_primitive(), size)));
-    }
-    auto close() const -> Promise<JsValue> {
-        return Promise<JsValue>::from_raw(u32(abi::writable_close(raw().to_primitive())));
-    }
-
+explicit FileSystemWritableFileStream(JsValue value):value_(rstd::move(value)){}
+explicit FileSystemWritableFileStream(wasmto::Handle<FileSystemWritableFileStreamTag> value):value_(value.into_value()){}
+static auto from_raw(u32 value)->FileSystemWritableFileStream {return FileSystemWritableFileStream(JsValue::from_raw(value));}
+auto raw()const->u32{return value_.raw();}
+auto value()const->const JsValue&{return value_;}
+auto into_value()->JsValue{return rstd::move(value_);}
+auto write(slice<byte> data)const->Promise<JsValue>;
+auto seek(double position)const->Promise<JsValue>;
+auto truncate(double size)const->Promise<JsValue>;
+auto close()const->Promise<JsValue>;
 private:
-    Handle<FileSystemWritableFileStreamTag> handle_;
+JsValue value_;
 };
-
-inline auto FileSystemFileHandle::create_writable(
-    const FileSystemCreateWritableOptions& options) const
-    -> Promise<FileSystemWritableFileStream> {
-    return Promise<FileSystemWritableFileStream>::from_raw(u32(abi::file_create_writable(
-        raw().to_primitive(), options.keeps_existing_data() ? 1U : 0U)));
-}
-
 class FileSystemSyncAccessHandle {
 public:
-    explicit FileSystemSyncAccessHandle(Handle<FileSystemSyncAccessHandleTag> handle) noexcept
-        : handle_(rstd::move(handle)) {}
-    static auto from_raw(u32 value) noexcept -> FileSystemSyncAccessHandle {
-        return FileSystemSyncAccessHandle(Handle<FileSystemSyncAccessHandleTag>::from_raw(value));
-    }
-    auto raw() const noexcept -> u32 { return handle_.raw(); }
-    auto get_size() const noexcept -> double { return abi::sync_get_size(raw().to_primitive()); }
-    auto read(mut_ref<byte[]> output, double at = 0) const noexcept -> usize {
-        auto pointer = static_cast<rstd::uint32_t>(
-            reinterpret_cast<rstd::uintptr_t>(output.as_raw_ptr()));
-        return usize(abi::sync_read(
-            raw().to_primitive(), pointer, output.len().to_primitive(), at));
-    }
-    auto write(slice<byte> input, double at = 0) const noexcept -> usize {
-        auto pointer = static_cast<rstd::uint32_t>(
-            reinterpret_cast<rstd::uintptr_t>(input.as_raw_ptr()));
-        return usize(abi::sync_write(
-            raw().to_primitive(), pointer, input.len().to_primitive(), at));
-    }
-    void truncate(double size) const noexcept { abi::sync_truncate(raw().to_primitive(), size); }
-    void flush() const noexcept { abi::sync_flush(raw().to_primitive()); }
-    void close() const noexcept { abi::sync_close(raw().to_primitive()); }
-
+explicit FileSystemSyncAccessHandle(JsValue value):value_(rstd::move(value)){}
+explicit FileSystemSyncAccessHandle(wasmto::Handle<FileSystemSyncAccessHandleTag> value):value_(value.into_value()){}
+static auto from_raw(u32 value)->FileSystemSyncAccessHandle {return FileSystemSyncAccessHandle(JsValue::from_raw(value));}
+auto raw()const->u32{return value_.raw();}
+auto value()const->const JsValue&{return value_;}
+auto into_value()->JsValue{return rstd::move(value_);}
+auto read(mut_ref<byte[]> buffer,double at=double(0))const->usize;
+auto write(slice<byte> buffer,double at=double(0))const->usize;
+auto get_size()const->double;
+auto truncate(double newSize)const->void;
+auto flush()const->void;
+auto close()const->void;
 private:
-    Handle<FileSystemSyncAccessHandleTag> handle_;
+JsValue value_;
 };
-
-inline auto FileSystemFileHandle::create_sync_access_handle() const
-    -> Promise<FileSystemSyncAccessHandle> {
-    return Promise<FileSystemSyncAccessHandle>::from_raw(
-        u32(abi::file_create_sync_access_handle(raw().to_primitive())));
+#if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
+inline auto StorageManager::get_directory()const->Promise<FileSystemDirectoryHandle> {
+auto result=filesystem_abi::filesystem_storage_manager_get_directory(value_);
+return Promise<FileSystemDirectoryHandle>::from_raw(rstd::move(result).into_value().into_raw());
+}
+inline auto FileSystemHandle::kind()const->FileSystemHandleKind {
+auto result=filesystem_abi::filesystem_file_system_handle_kind(value_);
+return convert_file_system_handle_kind(rstd::move(result).as_str());
+}
+inline auto FileSystemHandle::name()const->String {
+auto result=filesystem_abi::filesystem_file_system_handle_name(value_);
+return rstd::move(result);
+}
+inline auto FileSystemFileHandle::get_file()const->Promise<File> {
+auto result=filesystem_abi::filesystem_file_system_file_handle_get_file(value_);
+return Promise<File>::from_raw(rstd::move(result).into_value().into_raw());
+}
+inline auto FileSystemFileHandle::create_writable(const FileSystemCreateWritableOptions& options)const->Promise<FileSystemWritableFileStream> {
+auto result=filesystem_abi::filesystem_file_system_file_handle_create_writable(value_,options.to_value());
+return Promise<FileSystemWritableFileStream>::from_raw(rstd::move(result).into_value().into_raw());
+}
+inline auto FileSystemFileHandle::create_sync_access_handle()const->Promise<FileSystemSyncAccessHandle> {
+auto result=filesystem_abi::filesystem_file_system_file_handle_create_sync_access_handle(value_);
+return Promise<FileSystemSyncAccessHandle>::from_raw(rstd::move(result).into_value().into_raw());
+}
+inline auto FileSystemDirectoryHandle::get_file_handle(ref<str> name,const FileSystemGetHandleOptions& options)const->Promise<FileSystemFileHandle> {
+auto result=filesystem_abi::filesystem_file_system_directory_handle_get_file_handle(value_,name,options.to_value());
+return Promise<FileSystemFileHandle>::from_raw(rstd::move(result).into_value().into_raw());
+}
+inline auto FileSystemDirectoryHandle::get_directory_handle(ref<str> name,const FileSystemGetHandleOptions& options)const->Promise<FileSystemDirectoryHandle> {
+auto result=filesystem_abi::filesystem_file_system_directory_handle_get_directory_handle(value_,name,options.to_value());
+return Promise<FileSystemDirectoryHandle>::from_raw(rstd::move(result).into_value().into_raw());
+}
+inline auto FileSystemDirectoryHandle::remove_entry(ref<str> name,const FileSystemRemoveOptions& options)const->Promise<JsValue> {
+auto result=filesystem_abi::filesystem_file_system_directory_handle_remove_entry(value_,name,options.to_value());
+return Promise<JsValue>::from_raw(rstd::move(result).into_value().into_raw());
+}
+inline auto FileSystemDirectoryHandle::entries()const->AsyncIterator {
+auto result=filesystem_abi::filesystem_file_system_directory_handle_entries(value_);
+return AsyncIterator::from_raw(rstd::move(result).into_raw());
+}
+inline auto FileSystemWritableFileStream::write(slice<byte> data)const->Promise<JsValue> {
+auto result=filesystem_abi::filesystem_file_system_writable_file_stream_write(value_,data);
+return Promise<JsValue>::from_raw(rstd::move(result).into_value().into_raw());
+}
+inline auto FileSystemWritableFileStream::seek(double position)const->Promise<JsValue> {
+auto result=filesystem_abi::filesystem_file_system_writable_file_stream_seek(value_,position);
+return Promise<JsValue>::from_raw(rstd::move(result).into_value().into_raw());
+}
+inline auto FileSystemWritableFileStream::truncate(double size)const->Promise<JsValue> {
+auto result=filesystem_abi::filesystem_file_system_writable_file_stream_truncate(value_,size);
+return Promise<JsValue>::from_raw(rstd::move(result).into_value().into_raw());
+}
+inline auto FileSystemWritableFileStream::close()const->Promise<JsValue> {
+auto result=filesystem_abi::filesystem_file_system_writable_file_stream_close(value_);
+return Promise<JsValue>::from_raw(rstd::move(result).into_value().into_raw());
+}
+inline auto FileSystemSyncAccessHandle::read(mut_ref<byte[]> buffer,double at)const->usize {
+auto arg_at=JsValue::object();arg_at.set_property("at"_str,JsValue::number(f64(at)));
+auto result=filesystem_abi::filesystem_file_system_sync_access_handle_read(value_,buffer,arg_at);
+return usize(rstd::move(result).to_primitive());
+}
+inline auto FileSystemSyncAccessHandle::write(slice<byte> buffer,double at)const->usize {
+auto arg_at=JsValue::object();arg_at.set_property("at"_str,JsValue::number(f64(at)));
+auto result=filesystem_abi::filesystem_file_system_sync_access_handle_write(value_,buffer,arg_at);
+return usize(rstd::move(result).to_primitive());
+}
+inline auto FileSystemSyncAccessHandle::get_size()const->double {
+auto result=filesystem_abi::filesystem_file_system_sync_access_handle_get_size(value_);
+return rstd::move(result);
+}
+inline auto FileSystemSyncAccessHandle::truncate(double newSize)const->void {
+filesystem_abi::filesystem_file_system_sync_access_handle_truncate(value_,newSize);
+}
+inline auto FileSystemSyncAccessHandle::flush()const->void {
+filesystem_abi::filesystem_file_system_sync_access_handle_flush(value_);
+}
+inline auto FileSystemSyncAccessHandle::close()const->void {
+filesystem_abi::filesystem_file_system_sync_access_handle_close(value_);
 }
 
-inline auto storage_manager() -> StorageManager {
-    return StorageManager::from_raw(u32(abi::storage_manager()));
+namespace filesystem_abi {
+extern "C" [[clang::import_module("wasmto"),clang::import_name("__wasmto_runtime_storage_manager")]] auto storage_manager()->rstd::uint32_t;
+extern "C" [[clang::import_module("wasmto"),clang::import_name("__wasmto_runtime_file_array_buffer")]] auto file_array_buffer(rstd::uint32_t)->rstd::uint32_t;
 }
+inline auto storage_manager()->StorageManager{return StorageManager::from_raw(u32(filesystem_abi::storage_manager()));}
+inline auto get_directory(const StorageManager& storage)->Promise<FileSystemDirectoryHandle>{return storage.get_directory();}
+inline auto array_buffer(const File& file)->Promise<ArrayBuffer>{return Promise<ArrayBuffer>::from_raw(u32(filesystem_abi::file_array_buffer(file.raw().to_primitive())));}
 
-inline auto get_directory(const StorageManager& storage) -> Promise<FileSystemDirectoryHandle> {
-    return Promise<FileSystemDirectoryHandle>::from_raw(
-        u32(abi::storage_get_directory(storage.raw().to_primitive())));
+#endif
 }
-
-inline auto array_buffer(const File& file) -> Promise<ArrayBuffer> {
-    return Promise<ArrayBuffer>::from_raw(u32(abi::file_array_buffer(file.raw().to_primitive())));
-}
-
-} // namespace wasmto::web
 // clang-format on

@@ -1,0 +1,54 @@
+module | wasmto.web
+partition | webgl
+namespace | wasmto::web
+source | https://registry.khronos.org/webgl/specs/latest/2.0/
+fallible | true
+interface | WebGL2RenderingContext
+member | WebGL2RenderingContext | createShader(GLenum)
+member | WebGL2RenderingContext | shaderSource(WebGLShader,DOMString)
+member | WebGL2RenderingContext | compileShader(WebGLShader)
+member | WebGL2RenderingContext | getShaderParameter(WebGLShader,GLenum)
+member | WebGL2RenderingContext | getShaderInfoLog(WebGLShader)
+member | WebGL2RenderingContext | deleteShader(WebGLShader?)
+member | WebGL2RenderingContext | createProgram() | | result=nullable-object
+member | WebGL2RenderingContext | attachShader(WebGLProgram,WebGLShader)
+member | WebGL2RenderingContext | linkProgram(WebGLProgram)
+member | WebGL2RenderingContext | getProgramParameter(WebGLProgram,GLenum)
+member | WebGL2RenderingContext | getProgramInfoLog(WebGLProgram)
+member | WebGL2RenderingContext | useProgram(WebGLProgram?)
+member | WebGL2RenderingContext | deleteProgram(WebGLProgram?)
+member | WebGL2RenderingContext | createBuffer() | | result=nullable-object
+member | WebGL2RenderingContext | bindBuffer(GLenum,WebGLBuffer?)
+member | WebGL2RenderingContext | bufferData(GLenum,AllowSharedBufferSource?,GLenum) | buffer_data_f32 | srcData=f32
+member | WebGL2RenderingContext | bufferData(GLenum,AllowSharedBufferSource?,GLenum) | buffer_data_u32 | srcData=u32
+member | WebGL2RenderingContext | bufferData(GLenum,AllowSharedBufferSource?,GLenum) | buffer_data_bytes | srcData=bytes
+member | WebGL2RenderingContext | deleteBuffer(WebGLBuffer?)
+member | WebGL2RenderingContext | createVertexArray() | | result=nullable-object
+member | WebGL2RenderingContext | bindVertexArray(WebGLVertexArrayObject?)
+member | WebGL2RenderingContext | deleteVertexArray(WebGLVertexArrayObject?)
+member | WebGL2RenderingContext | getAttribLocation(WebGLProgram,DOMString)
+member | WebGL2RenderingContext | enableVertexAttribArray(GLuint)
+member | WebGL2RenderingContext | vertexAttribPointer(GLuint,GLint,GLenum,GLboolean,GLsizei,GLintptr)
+member | WebGL2RenderingContext | getUniformLocation(WebGLProgram,DOMString)
+member | WebGL2RenderingContext | uniformMatrix4fv(WebGLUniformLocation?,GLboolean,Float32List,unsigned long long,GLuint) | uniform_matrix4fv | data=f32
+member | WebGL2RenderingContext | viewport(GLint,GLint,GLsizei,GLsizei)
+member | WebGL2RenderingContext | clearColor(GLclampf,GLclampf,GLclampf,GLclampf)
+member | WebGL2RenderingContext | clear(GLbitfield)
+member | WebGL2RenderingContext | drawElements(GLenum,GLsizei,GLenum,GLintptr)
+member | WebGL2RenderingContext | getError()
+member | WebGL2RenderingContext | isContextLost()
+member | WebGL2RenderingContext | readPixels(GLint,GLint,GLsizei,GLsizei,GLenum,GLenum,ArrayBufferView?) | read_pixels | dstData=mutable-bytes
+constant | WebGL2RenderingContext | VERTEX_SHADER
+constant | WebGL2RenderingContext | FRAGMENT_SHADER
+constant | WebGL2RenderingContext | COMPILE_STATUS
+constant | WebGL2RenderingContext | LINK_STATUS
+constant | WebGL2RenderingContext | ARRAY_BUFFER
+constant | WebGL2RenderingContext | ELEMENT_ARRAY_BUFFER
+constant | WebGL2RenderingContext | STATIC_DRAW
+constant | WebGL2RenderingContext | FLOAT
+constant | WebGL2RenderingContext | UNSIGNED_INT
+constant | WebGL2RenderingContext | UNSIGNED_BYTE
+constant | WebGL2RenderingContext | TRIANGLES
+constant | WebGL2RenderingContext | COLOR_BUFFER_BIT
+constant | WebGL2RenderingContext | RGBA
+constant | WebGL2RenderingContext | NO_ERROR
