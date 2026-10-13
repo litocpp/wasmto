@@ -1,17 +1,13 @@
-let ready;
+import { wasmModule } from "../shared/worker.js";
 
-async function initialize() {
-  const api = await import("./image-filter.js");
-  await api.init(new URL("./image-filter.wasm", import.meta.url));
-  return api;
-}
+const initialize = wasmModule(new URL("./image-filter.js", import.meta.url),
+  new URL("./image-filter.wasm", import.meta.url));
 
 self.addEventListener("message", async ({ data }) => {
   const { id, buffer, width, height } = data;
   let api;
   try {
-    ready ??= initialize().catch(error => { ready = undefined; throw error; });
-    api = await ready;
+    api = await initialize();
     const start = performance.now();
     const output = api.grayscale(new Uint8Array(buffer), width, height);
     self.postMessage({ id, buffer: output.buffer, width, height,

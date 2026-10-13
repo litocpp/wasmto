@@ -1,17 +1,13 @@
-let ready;
+import { wasmModule } from "../shared/worker.js";
 
-async function initialize() {
-  const api = await import("./noise.js");
-  await api.init(new URL("./noise.wasm", import.meta.url));
-  return api;
-}
+const initialize = wasmModule(new URL("./noise.js", import.meta.url),
+  new URL("./noise.wasm", import.meta.url));
 
 self.addEventListener("message", async ({ data }) => {
   const { id, settings } = data;
   let api;
   try {
-    ready ??= initialize().catch(error => { ready = undefined; throw error; });
-    api = await ready;
+    api = await initialize();
     const start = performance.now();
     const output = api.renderNoise(settings.algorithm, settings.seed, settings.dimensions,
       settings.octaves, settings.lacunarity, settings.gain, settings.span, settings.z,

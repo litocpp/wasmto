@@ -1,0 +1,19 @@
+[workspace]
+name = "wasmto-examples"
+members = ["image-filter", "noise", "web"]
+
+[workspace.package]
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+authors = ["hypengw <hypengwip@gmail.com>"]
+
+[workspace.dependencies]
+rstd-std = "0.1.7"
+linoise = "0.1.0"
+wasmto = { path = "../src/runtime" }
+wasmto-macro = { path = "../src/macro" }
+wasmto-bindgen = { path = "../src/bindgen" }
+
+[profile.base]
+exceptions = false
+rtti = false

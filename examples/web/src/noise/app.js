@@ -1,3 +1,5 @@
+import { downloadPng } from "../shared/ui.js";
+
 const form = document.querySelector("#controls");
 const canvas = document.querySelector("#canvas");
 const context = canvas.getContext("2d");
@@ -14,7 +16,7 @@ let completed;
 let timer;
 
 function createWorker() {
-  worker = new Worker("./worker.mjs", { type: "module" });
+  worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
   worker.addEventListener("message", ({ data }) => {
     if (!active || data.id !== active.id) return;
     const request = active;
@@ -112,18 +114,11 @@ document.querySelector("#randomize").addEventListener("click", () => {
   fields.seed.value = seed[0];
   render();
 });
-download.addEventListener("click", () => {
+download.addEventListener("click", async () => {
   if (!completed) return;
   const settings = completed;
-  canvas.toBlob(blob => {
-    if (!blob) { status.textContent = "PNG 编码失败，请重试。"; return; }
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `linoise-${settings.algorithm === 0 ? "perlin" : "simplex"}-${settings.seed}.png`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, "image/png");
+  try { await downloadPng(canvas, `linoise-${settings.algorithm === 0 ? "perlin" : "simplex"}-${settings.seed}.png`); }
+  catch (error) { status.textContent = error.message; }
 });
 
 updateControls();

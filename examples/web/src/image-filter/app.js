@@ -1,3 +1,5 @@
+import { downloadPng } from "../shared/ui.js";
+
 const element = id => document.getElementById(id);
 const original = element("original"), output = element("output");
 const originalContext = original.getContext("2d", { willReadFrequently: true });
@@ -70,7 +72,7 @@ file.addEventListener("change", async () => {
 
 function getWorker() {
   if (worker) return worker;
-  worker = new Worker(new URL("./worker.mjs", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
   worker.addEventListener("message", ({ data }) => {
     if (pending?.id !== data.id) return;
     const current = pending; pending = undefined;
@@ -111,15 +113,10 @@ process.addEventListener("click", async () => {
   }
 });
 
-download.addEventListener("click", () => {
+download.addEventListener("click", async () => {
   if (busy || output.hidden) return;
-  const name = filename;
-  output.toBlob(blob => {
-    if (!blob) { status("无法生成 PNG，请重新处理图片。", true); return; }
-    const url = URL.createObjectURL(blob), link = document.createElement("a");
-    link.href = url; link.download = `${name}-grayscale.png`; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, "image/png");
+  try { await downloadPng(output, `${filename}-grayscale.png`); }
+  catch (error) { status(error.message, true); }
 });
 
 sample.addEventListener("click", sampleImage);

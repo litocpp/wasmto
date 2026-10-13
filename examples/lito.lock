@@ -1,0 +1,111 @@
+version = 1
+
+[[packages]]
+name = "linoise"
+version = "0.1.0"
+dependencies = [
+  "rstd-core",
+]
+
+[[packages]]
+name = "rstd-alloc"
+version = "0.1.7"
+dependencies = [
+  "rstd-core",
+  "rstd-runtime",
+]
+
+[[packages]]
+name = "rstd-basic"
+version = "0.1.7"
+
+[[packages]]
+name = "rstd-core"
+version = "0.1.7"
+dependencies = [
+  "rstd-basic",
+  "rstd-runtime",
+]
+
+[[packages]]
+name = "rstd-runtime"
+version = "0.1.7"
+dependencies = [
+  "rstd-basic",
+]
+
+[[packages]]
+name = "rstd-std"
+version = "0.1.7"
+dependencies = [
+  "rstd-alloc",
+  "rstd-core",
+]
+
+[[packages]]
+name = "wasmto"
+version = "0.1.0"
+dependencies = [
+  "rstd-std",
+  "wasmto-bindgen",
+  "wasmto-macro",
+]
+
+[[packages]]
+name = "wasmto-bindgen"
+version = "0.1.0"
+dependencies = [
+  "wasmto-metadata",
+]
+
+[[packages]]
+name = "wasmto-examples-web"
+version = "0.1.0"
+
+[[packages.externals]]
+name = "build-tool:esbuild:linux"
+source = "archive+https://registry.npmjs.org/@esbuild/linux-arm64/-/linux-arm64-0.28.1.tgz"
+checksum = "2145e9e686c95ee47c1181f83f272f0ff95820e52d7736fdcd9eeb106fd6456a"
+architectures = [
+  "aarch64",
+]
+
+[[packages.externals]]
+name = "build-tool:esbuild:linux"
+source = "archive+https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.28.1.tgz"
+checksum = "9ed00ab5330c94386f3273eda99a1fb0e8f37cfd6cb5270e4ad2fe3527da3546"
+architectures = [
+  "x86_64",
+]
+
+[[packages]]
+name = "wasmto-image-filter"
+version = "0.1.0"
+dependencies = [
+  "rstd-std",
+  "wasmto",
+  "wasmto-bindgen",
+  "wasmto-macro",
+]
+
+[[packages]]
+name = "wasmto-macro"
+version = "0.1.0"
+dependencies = [
+  "wasmto-metadata",
+]
+
+[[packages]]
+name = "wasmto-metadata"
+version = "0.1.0"
+
+[[packages]]
+name = "wasmto-noise"
+version = "0.1.0"
+dependencies = [
+  "linoise",
+  "rstd-std",
+  "wasmto",
+  "wasmto-bindgen",
+  "wasmto-macro",
+]

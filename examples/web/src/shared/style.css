@@ -1,0 +1,16 @@
+:root {
+  font-family: "Noto Sans", "Noto Sans CJK SC", "Segoe UI", sans-serif;
+  color-scheme: light;
+  color: #223246;
+  background: #e8edf2;
+  accent-color: #325db7;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select { font: inherit; }
+:focus-visible, .file-button:focus-within { outline: 3px solid #325db7; outline-offset: 3px; }
+button:disabled { cursor: default; opacity: .48; }
+[hidden] { display: none !important; }
+.site-nav { margin: 0 0 24px; font-size: 13px; }
+.site-nav a { color: #607089; text-decoration: none; }
+.site-nav a:hover { color: #325db7; text-decoration: underline; }

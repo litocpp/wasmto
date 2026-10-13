@@ -5,7 +5,7 @@ license.workspace = true
 authors.workspace = true
 standard = "c++23"
 
-[[example]]
+[[bin]]
 name = "image-filter"
 module = "wasmto.examples.image_filter"
 path = "src/main.cppm"

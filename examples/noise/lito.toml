@@ -5,7 +5,7 @@ license.workspace = true
 authors.workspace = true
 standard = "c++23"
 
-[[example]]
+[[bin]]
 name = "noise"
 module = "wasmto.examples.noise"
 path = "src/main.cppm"
