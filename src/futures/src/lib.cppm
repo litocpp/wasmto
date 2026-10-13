@@ -50,18 +50,9 @@ struct TypedPromiseState {
 };
 
 template<typename T>
-auto value_from_handle(u32 handle) -> T {
-    if constexpr (rstd::mtp::same_as<T, JsValue>) {
-        return JsValue::from_raw(handle);
-    } else {
-        return T::from_raw(handle);
-    }
-}
-
-template<typename T>
 void resolve_state(PromiseState* base, u32 handle) noexcept {
     auto* state = reinterpret_cast<TypedPromiseState<T>*>(base);
-    state->outcome.insert(Ok<T, JsError>(value_from_handle<T>(handle)));
+    state->outcome.insert(decode_js_value<T>(JsValue::from_raw(handle)));
     base->completed    = true;
     base->subscription = u32 {};
     if (base->waker.is_some()) (*base->waker).wake_by_ref();

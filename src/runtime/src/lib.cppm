@@ -32,6 +32,24 @@ void __rstd_dealloc(void* pointer, rstd::size_t size, rstd::size_t alignment);
 #endif
 WASMTO_VALUE_IMPORT("__wasmto_runtime_object") auto object() -> rstd::uint32_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_number") auto number(double value) -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_string")
+auto string(rstd::uint32_t ptr, rstd::uint32_t len) -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_array") auto array() -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_record") auto record() -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_promise_reject")
+auto promise_reject(rstd::uint32_t error) -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_array_push")
+void array_push(rstd::uint32_t array, rstd::uint32_t value);
+WASMTO_VALUE_IMPORT("__wasmto_runtime_array_length")
+auto array_length(rstd::uint32_t value) -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_array_at")
+auto array_at(rstd::uint32_t value, rstd::uint32_t index) -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_value_kind")
+auto value_kind(rstd::uint32_t value) -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_as_number") auto as_number(rstd::uint32_t value) -> double;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_array_buffer_copy")
+auto array_buffer_copy(rstd::uint32_t value, double offset, rstd::uint32_t ptr, rstd::uint32_t len)
+    -> rstd::uint32_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_error")
 auto error(rstd::uint32_t ptr, rstd::uint32_t len) -> rstd::uint32_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_property")
@@ -65,9 +83,29 @@ public:
         return from_raw(u32(abi::number(value.to_primitive())));
     }
     static auto error(ref<str> message) -> JsValue;
-    auto        property(ref<str> name) const -> JsValue;
-    void        set_property(ref<str> name, const JsValue& value) const;
-    auto        as_bool() const -> Option<bool> {
+    static auto string(ref<str> value) -> JsValue;
+    static auto array() -> JsValue { return from_raw(u32(abi::array())); }
+    static auto record() -> JsValue { return from_raw(u32(abi::record())); }
+    void        push(const JsValue& value) const {
+        abi::array_push(raw().to_primitive(), value.raw().to_primitive());
+    }
+    auto array_length() const -> Option<usize> {
+        if (abi::value_kind(raw().to_primitive()) != 5) return None();
+        return Some(usize(abi::array_length(raw().to_primitive())));
+    }
+    auto at(usize index) const -> JsValue {
+        return from_raw(u32(abi::array_at(raw().to_primitive(), index.to_primitive())));
+    }
+    auto is_null() const noexcept -> bool { return handle_ == u32(1); }
+    auto is_undefined() const noexcept -> bool { return handle_ == u32 {}; }
+    auto is_object() const -> bool { return abi::value_kind(raw().to_primitive()) >= 4; }
+    auto as_number() const -> Option<f64> {
+        if (abi::value_kind(raw().to_primitive()) != 1) return None();
+        return Some(f64(abi::as_number(raw().to_primitive())));
+    }
+    auto property(ref<str> name) const -> JsValue;
+    void set_property(ref<str> name, const JsValue& value) const;
+    auto as_bool() const -> Option<bool> {
         auto value = abi::as_bool(raw().to_primitive());
         return value == 0 ? Option<bool> {} : Some(value == 2);
     }
@@ -147,6 +185,21 @@ private:
     JsValue value_;
 };
 
+class ArrayBuffer {
+public:
+    explicit ArrayBuffer(JsValue value): value_(rstd::move(value)) {}
+    static auto from_raw(u32 handle) -> ArrayBuffer {
+        return ArrayBuffer(JsValue::from_raw(handle));
+    }
+    auto value() const -> const JsValue& { return value_; }
+    auto raw() const -> u32 { return value_.raw(); }
+    auto into_value() -> JsValue { return rstd::move(value_); }
+    auto copy_to(mut_ref<byte[]> destination, u64 offset = u64 {}) const -> Result<empty, JsError>;
+
+private:
+    JsValue value_;
+};
+
 class BorrowedBytes {
 public:
     explicit BorrowedBytes(slice<byte> value) noexcept: value_(value) {}
@@ -162,6 +215,9 @@ class Promise {
 public:
     Promise() noexcept = default;
     explicit Promise(JsValue value) noexcept: value_(rstd::move(value)) {}
+    static auto rejected(JsError error) -> Promise {
+        return from_raw(u32(abi::promise_reject(error.value().raw().to_primitive())));
+    }
 
     static auto from_raw(u32 handle) noexcept -> Promise {
         return Promise(JsValue::from_raw(handle));
@@ -271,6 +327,11 @@ inline auto JsValue::error(ref<str> message) -> JsValue {
         reinterpret_cast<rstd::uintptr_t>(message.as_bytes().as_raw_ptr()));
     return from_raw(u32(abi::error(pointer, message.len().to_primitive())));
 }
+inline auto JsValue::string(ref<str> value) -> JsValue {
+    auto pointer = static_cast<rstd::uint32_t>(
+        reinterpret_cast<rstd::uintptr_t>(value.as_bytes().as_raw_ptr()));
+    return from_raw(u32(abi::string(pointer, value.len().to_primitive())));
+}
 inline auto JsValue::property(ref<str> name) const -> JsValue {
     auto pointer = static_cast<rstd::uint32_t>(
         reinterpret_cast<rstd::uintptr_t>(name.as_bytes().as_raw_ptr()));
@@ -283,8 +344,9 @@ inline void JsValue::set_property(ref<str> name, const JsValue& value) const {
         raw().to_primitive(), pointer, name.len().to_primitive(), value.raw().to_primitive());
 }
 inline auto JsValue::as_string() const -> Option<String> {
+    if (abi::value_kind(raw().to_primitive()) != 2) return None();
     auto value = abi::as_string(raw().to_primitive());
-    return value == 0 ? Option<String> {} : Some(abi::take_utf8(value));
+    return Some(abi::take_utf8(value));
 }
 
 namespace abi
@@ -297,6 +359,222 @@ auto safe_number(T value) -> Result<f64, JsError> {
     return Ok(number);
 }
 } // namespace abi
+
+inline auto ArrayBuffer::copy_to(mut_ref<byte[]> destination, u64 offset) const
+    -> Result<empty, JsError> {
+    auto number = abi::safe_number(offset);
+    if (number.is_err()) return Err(rstd::move(number).unwrap_err());
+    auto pointer =
+        static_cast<rstd::uint32_t>(reinterpret_cast<rstd::uintptr_t>(destination.as_raw_ptr()));
+    auto error = u32(abi::array_buffer_copy(
+        raw().to_primitive(), number->to_primitive(), pointer, destination.len().to_primitive()));
+    if (error != u32 {}) return Err(JsError(JsValue::from_raw(error)));
+    return Ok(empty {});
+}
+
+template<typename T>
+struct ValueCodec {
+    static auto encode(const T& value) -> Result<JsValue, JsError> {
+        if constexpr (requires { value.try_to_value(); })
+            return value.try_to_value();
+        else if constexpr (requires { value.value(); })
+            return Ok(JsValue(value.value()));
+        else
+            return Ok(JsValue::number(as_cast<f64>(value)));
+    }
+    static auto decode(JsValue value) -> Result<T, JsError> {
+        if constexpr (requires { T::from_raw(u32 {}); }) {
+            if (! value.is_object())
+                return Err(JsError(JsValue::error("Expected a JS object"_str)));
+            return Ok(T::from_raw(value.into_raw()));
+        } else {
+            auto number = value.as_number();
+            if (number.is_none() || ! __builtin_isfinite(number->to_primitive()))
+                return Err(JsError(JsValue::error("Expected a finite JS number"_str)));
+            if constexpr (requires {
+                              T::MIN;
+                              T::MAX;
+                          } && ! rstd::mtp::same_as<T, f32> && ! rstd::mtp::same_as<T, f64>) {
+                if (*number < as_cast<f64>(T::MIN) || *number > as_cast<f64>(T::MAX) ||
+                    __builtin_trunc(number->to_primitive()) != number->to_primitive())
+                    return Err(JsError(JsValue::error("JS number cannot be represented"_str)));
+            }
+            auto decoded = as_cast<T>(*number);
+            return Ok(rstd::move(decoded));
+        }
+    }
+};
+
+template<>
+struct ValueCodec<JsValue> {
+    static auto encode(const JsValue& value) -> Result<JsValue, JsError> {
+        return Ok(JsValue(value));
+    }
+    static auto decode(JsValue value) -> Result<JsValue, JsError> { return Ok(rstd::move(value)); }
+};
+template<>
+struct ValueCodec<String> {
+    static auto encode(const String& value) -> Result<JsValue, JsError> {
+        return Ok(JsValue::string(value.as_str()));
+    }
+    static auto decode(JsValue value) -> Result<String, JsError> {
+        auto text = value.as_string();
+        if (text.is_none()) return Err(JsError(JsValue::error("Expected a JS string"_str)));
+        return Ok(rstd::move(*text));
+    }
+};
+template<>
+struct ValueCodec<ref<str>> {
+    static auto encode(ref<str> value) -> Result<JsValue, JsError> {
+        return Ok(JsValue::string(value));
+    }
+};
+template<>
+struct ValueCodec<bool> {
+    static auto encode(bool value) -> Result<JsValue, JsError> {
+        return Ok(JsValue::boolean(value));
+    }
+    static auto decode(JsValue value) -> Result<bool, JsError> {
+        auto boolean = value.as_bool();
+        if (boolean.is_none()) return Err(JsError(JsValue::error("Expected a JS boolean"_str)));
+        return Ok(*boolean);
+    }
+};
+template<>
+struct ValueCodec<empty> {
+    static auto encode(empty) -> Result<JsValue, JsError> { return Ok(JsValue::undefined()); }
+    static auto decode(JsValue value) -> Result<empty, JsError> {
+        if (! value.is_undefined()) return Err(JsError(JsValue::error("Expected undefined"_str)));
+        return Ok(empty {});
+    }
+};
+
+template<typename T>
+struct ExactNumberCodec {
+    static auto encode(T value) -> Result<JsValue, JsError> {
+        auto number = abi::safe_number(value);
+        if (number.is_err()) return Err(rstd::move(number).unwrap_err());
+        return Ok(JsValue::number(*number));
+    }
+    static auto decode(JsValue value) -> Result<T, JsError> {
+        auto number = value.as_number();
+        if (number.is_none() || ! __builtin_isfinite(number->to_primitive()) ||
+            __builtin_trunc(number->to_primitive()) != number->to_primitive() ||
+            *number > 9007199254740991.0_f64 ||
+            *number < (rstd::mtp::same_as<T, u64> ? 0.0_f64 : -9007199254740991.0_f64))
+            return Err(JsError(JsValue::error("Expected an exact integer Number"_str)));
+        return Ok(as_cast<T>(*number));
+    }
+};
+template<>
+struct ValueCodec<u64> : ExactNumberCodec<u64> {};
+template<>
+struct ValueCodec<i64> : ExactNumberCodec<i64> {};
+
+template<typename T>
+struct ValueCodec<Option<T>> {
+    static auto encode(const Option<T>& value) -> Result<JsValue, JsError> {
+        if (value.is_none()) return Ok(JsValue::null());
+        return ValueCodec<T>::encode(*value);
+    }
+    static auto decode(JsValue value) -> Result<Option<T>, JsError> {
+        if (value.is_null()) return Ok(Option<T> {});
+        auto decoded = ValueCodec<T>::decode(rstd::move(value));
+        if (decoded.is_err()) return Err(rstd::move(decoded).unwrap_err());
+        return Ok(Some(rstd::move(decoded).unwrap()));
+    }
+};
+
+template<typename T>
+auto encode_js_value(const T& value) -> Result<JsValue, JsError> {
+    return ValueCodec<T>::encode(value);
+}
+template<typename T>
+auto decode_js_value(JsValue value) -> Result<T, JsError> {
+    return ValueCodec<T>::decode(rstd::move(value));
+}
+template<typename T>
+auto encode_js_sequence(slice<T> values) -> Result<JsValue, JsError> {
+    auto output = JsValue::array();
+    for (const auto& value : values) {
+        auto encoded = encode_js_value(value);
+        if (encoded.is_err()) return Err(rstd::move(encoded).unwrap_err());
+        output.push(*encoded);
+    }
+    return Ok(rstd::move(output));
+}
+template<typename T>
+struct ValueCodec<Vec<T>> {
+    static auto encode(const Vec<T>& value) -> Result<JsValue, JsError> {
+        return encode_js_sequence(value.as_slice());
+    }
+    static auto decode(JsValue value) -> Result<Vec<T>, JsError> {
+        auto length = value.array_length();
+        if (length.is_none()) return Err(JsError(JsValue::error("Expected a JS array"_str)));
+        auto output = Vec<T>::with_capacity(*length);
+        for (auto index = usize {}; index < *length; ++index) {
+            auto decoded = decode_js_value<T>(value.at(index));
+            if (decoded.is_err()) return Err(rstd::move(decoded).unwrap_err());
+            output.push(rstd::move(decoded).unwrap());
+        }
+        return Ok(rstd::move(output));
+    }
+};
+
+template<typename T>
+class Record {
+public:
+    struct Entry {
+        String key;
+        T      value;
+    };
+    auto insert(ref<str> key, T value) -> Record& {
+        for (auto index = usize {}; index < entries_.len(); ++index) {
+            auto& entry = entries_[index];
+            if (entry.key.as_str() == key) {
+                entry.value = rstd::move(value);
+                return *this;
+            }
+        }
+        entries_.push(Entry { String::make(key), rstd::move(value) });
+        return *this;
+    }
+    auto try_to_value() const -> Result<JsValue, JsError> {
+        auto output = JsValue::record();
+        for (const auto& entry : entries_.as_slice()) {
+            auto encoded = encode_js_value(entry.value);
+            if (encoded.is_err()) return Err(rstd::move(encoded).unwrap_err());
+            output.set_property(entry.key.as_str(), *encoded);
+        }
+        return Ok(rstd::move(output));
+    }
+
+private:
+    Vec<Entry> entries_;
+};
+
+template<typename... Ts>
+class Union {
+public:
+    template<typename T>
+    explicit Union(T&& value)
+        requires((rstd::mtp::same_as<rstd::mtp::rm_cvf<T>, Ts>) || ...)
+    {
+        auto encoded = encode_js_value(value);
+        if (encoded.is_err())
+            error_ = Some(rstd::move(encoded).unwrap_err());
+        else
+            value_ = Some(rstd::move(encoded).unwrap());
+    }
+    auto try_to_value() const -> Result<JsValue, JsError> {
+        if (error_.is_some()) return Err(JsError(error_->value()));
+        return Ok(JsValue(*value_));
+    }
+
+private:
+    Option<JsValue> value_;
+    Option<JsError> error_;
+};
 
 [[pmacro::attr("wasmto::bindgen", import, js_namespace("performance"), js_name("now"))]]
 auto performance_now() noexcept -> double;

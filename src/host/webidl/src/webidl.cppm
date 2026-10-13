@@ -108,6 +108,8 @@ struct Interface {
     std::vector<Constant>      constants;
     SourceLocation             location;
     std::vector<std::string>   extended_attributes;
+    std::optional<Type>        setlike;
+    bool                       namespace_ {};
 };
 
 struct DictionaryMember {
@@ -185,6 +187,8 @@ struct GenerationRequest {
     std::map<std::string, std::string>               getters;
     std::string                                      compatibility_source;
     std::vector<std::string>                         opaque_dependencies;
+    std::vector<std::string>                         external_interfaces;
+    std::map<std::string, std::string>               shared_types;
 };
 enum class BindingType
 {
@@ -196,13 +200,21 @@ enum class BindingType
     Promise,
     Enumeration,
     Dictionary,
-    Buffer
+    Buffer,
+    Sequence,
+    Record,
+    Union,
+    Undefined,
+    Optional
 };
 struct ResolvedType {
-    BindingType kind { BindingType::Scalar };
-    std::string cpp;
-    std::string raw;
-    bool        nullable {};
+    BindingType               kind { BindingType::Scalar };
+    std::string               cpp;
+    std::string               raw;
+    bool                      nullable {};
+    std::vector<ResolvedType> children;
+    std::string               name;
+    bool                      enforce_range {};
 };
 struct ResolvedArgument {
     std::string  name;
@@ -222,12 +234,20 @@ struct ResolvedMember {
 };
 struct ResolvedInterface {
     std::string                 name;
+    bool                        namespace_ {};
     std::vector<ResolvedMember> members;
     std::vector<Constant>       constants;
 };
 struct ResolvedDictionary {
-    std::string                   name;
-    std::vector<DictionaryMember> members;
+    std::string name;
+    struct Member {
+        ResolvedType   type;
+        std::string    name;
+        bool           required {};
+        std::string    default_value;
+        SourceLocation location;
+    };
+    std::vector<Member> members;
 };
 struct SourceOperation {
     std::string              owner, name, result;
@@ -409,10 +429,12 @@ public:
                     Typedef { std::move(*name), std::move(*value), declaration_location });
                 continue;
             }
-            if (take("interface")) {
+            auto namespace_ = take("namespace");
+            if (namespace_ || take("interface")) {
                 auto mixin = take("mixin");
                 auto value = parse_interface(*attributes);
                 if (value) value->mixin = mixin;
+                if (value) value->namespace_ = namespace_;
                 if (! value) return std::unexpected(value.error());
                 auto merged = merge_interface(result, std::move(*value), partial);
                 if (! merged) return std::unexpected(merged.error());
@@ -637,6 +659,15 @@ private:
                 continue;
             }
             auto readonly = take("readonly");
+            if (take("setlike")) {
+                if (! readonly || value.setlike) return fail("unsupported or duplicate setlike");
+                if (! take("<")) return fail("expected setlike type");
+                auto item = type();
+                if (! item) return std::unexpected(item.error());
+                if (! take(">") || ! take(";")) return fail("invalid setlike declaration");
+                value.setlike = std::move(*item);
+                continue;
+            }
             if (take("attribute")) {
                 auto value_type = type();
                 if (! value_type) return std::unexpected(value_type.error());
@@ -1040,10 +1071,14 @@ auto parse_request(std::string_view source) -> std::expected<GenerationRequest, 
                 r.cpp_namespace = parts[1];
             else if (parts[0] == "source")
                 r.source = parts[1];
+            else if (parts[0] == "external-interface")
+                r.external_interfaces.push_back(parts[1]);
             else if (parts[0] == "fallible" && (parts[1] == "true" || parts[1] == "false"))
                 r.fallible = parts[1] == "true";
             else
                 return bad();
+        } else if (parts[0] == "shared-type" && parts.size() == 3) {
+            if (! r.shared_types.emplace(parts[1], parts[2]).second) return bad();
         } else
             return bad();
     }
@@ -1093,6 +1128,8 @@ auto expand_type(const Document& document, Type type, std::set<std::string> seen
         auto value = expand_type(document, alias->type, std::move(seen));
         if (! value) return value;
         value->nullable = value->nullable || type.nullable;
+        value->attributes.insert(
+            value->attributes.end(), type.attributes.begin(), type.attributes.end());
         return value;
     }
     for (auto& item : type.arguments) {
@@ -1102,10 +1139,14 @@ auto expand_type(const Document& document, Type type, std::set<std::string> seen
     }
     return type;
 }
-auto expanded_interface(const Document&       document,
-                        std::string_view      name,
-                        std::set<std::string> seen = {}) -> std::expected<Interface, Error> {
+auto expanded_interface(const Document&                 document,
+                        std::string_view                name,
+                        std::set<std::string>           seen     = {},
+                        const std::vector<std::string>& external = {})
+    -> std::expected<Interface, Error> {
     auto* found = document.interface(name);
+    if (! found && std::ranges::find(external, name) != external.end())
+        return Interface { .name = std::string(name) };
     if (! found) return std::unexpected(Error { 0, "unknown interface " + std::string(name) });
     if (! seen.insert(std::string(name)).second)
         return std::unexpected(Error { 0, "cyclic interface composition " + std::string(name) });
@@ -1149,7 +1190,7 @@ auto expanded_interface(const Document&       document,
         return {};
     };
     if (found->parent) {
-        auto base = expanded_interface(document, *found->parent, seen);
+        auto base = expanded_interface(document, *found->parent, seen, external);
         if (! base) return base;
         auto value = append(std::move(*base));
         if (! value) return std::unexpected(value.error());
@@ -1159,21 +1200,89 @@ auto expanded_interface(const Document&       document,
             auto* mixin = document.interface(include.mixin);
             if (! mixin || ! mixin->mixin)
                 return std::unexpected(Error { 0, "unknown mixin " + include.mixin });
-            auto base = expanded_interface(document, include.mixin, seen);
+            auto base = expanded_interface(document, include.mixin, seen, external);
             if (! base) return base;
             auto value = append(std::move(*base));
             if (! value) return std::unexpected(value.error());
         }
     return result;
 }
+auto enum_identifier(std::string value) -> std::string {
+    for (auto& character : value)
+        if (! std::isalnum(static_cast<unsigned char>(character)) && character != '_')
+            character = '_';
+    value = snake(value);
+    if (! value.empty() && std::isdigit(static_cast<unsigned char>(value[0])))
+        value = "Value_" + value;
+    if (! value.empty())
+        value[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(value[0])));
+    return value;
+}
+
 class BindingResolver {
     const Document&       document_;
     ResolvedBindings      output_;
     std::set<std::string> objects_;
+    std::set<std::string> dictionary_active_;
+    std::set<std::string> dictionary_done_;
 
 public:
     BindingResolver(const Document& document, GenerationRequest request): document_(document) {
         output_.request = std::move(request);
+    }
+    auto dictionary_members(std::string_view name, std::set<std::string> seen = {})
+        -> std::expected<std::vector<DictionaryMember>, Error> {
+        auto* dictionary = document_.dictionary(name);
+        if (! dictionary)
+            return std::unexpected(Error { 0, "unknown dictionary " + std::string(name) });
+        if (! seen.insert(std::string(name)).second)
+            return std::unexpected(Error { dictionary->location.offset,
+                                           "cyclic dictionary " + std::string(name),
+                                           dictionary->location.source });
+        std::vector<DictionaryMember> members;
+        if (dictionary->parent) {
+            auto inherited = dictionary_members(*dictionary->parent, seen);
+            if (! inherited) return std::unexpected(inherited.error());
+            members = std::move(*inherited);
+        }
+        for (const auto& member : dictionary->members) {
+            if (std::ranges::any_of(members, [&](auto& old) {
+                    return old.name == member.name;
+                }))
+                return std::unexpected(Error { member.location.offset,
+                                               "duplicate dictionary member " + member.name,
+                                               member.location.source });
+            members.push_back(member);
+        }
+        return members;
+    }
+    auto resolve_dictionary(const Dictionary& dictionary, const std::string& name)
+        -> std::expected<void, Error> {
+        if (dictionary_done_.contains(name)) return {};
+        if (! dictionary_active_.insert(name).second)
+            return std::unexpected(Error { dictionary.location.offset,
+                                           "cyclic dictionary dependency " + name,
+                                           dictionary.location.source });
+        auto members = dictionary_members(dictionary.name);
+        if (! members) return std::unexpected(members.error());
+        ResolvedDictionary resolved { name };
+        for (const auto& member : *members) {
+            auto value = type(member.type, {}, true);
+            if (! value) return std::unexpected(value.error());
+            if (output_.request.legacy_numbers && value->kind == BindingType::IntegerNumber) {
+                value->kind = BindingType::Scalar;
+                value->cpp = value->raw = "double";
+            }
+            resolved.members.push_back({ std::move(*value),
+                                         member.name,
+                                         member.required,
+                                         member.default_value,
+                                         member.location });
+        }
+        dictionary_active_.erase(name);
+        dictionary_done_.insert(name);
+        output_.dictionaries.push_back(std::move(resolved));
+        return {};
     }
     auto type(Type input, std::string_view override_type = {}, bool result = false)
         -> std::expected<ResolvedType, Error> {
@@ -1182,7 +1291,10 @@ public:
         auto         type = *expanded;
         ResolvedType value;
         value.nullable = type.nullable;
-        auto buffer    = [&](std::string cpp, std::string raw) {
+        value.name     = type.name;
+        value.enforce_range =
+            std::ranges::find(type.attributes, "EnforceRange") != type.attributes.end();
+        auto buffer = [&](std::string cpp, std::string raw) {
             value.kind     = BindingType::Buffer;
             value.cpp      = std::move(cpp);
             value.raw      = std::move(raw);
@@ -1251,10 +1363,6 @@ public:
         } else if (type.name == "long long" || type.name == "unsigned long long") {
             if (output_.request.legacy_numbers)
                 value.cpp = value.raw = "double";
-            else if (result)
-                return std::unexpected(Error { input.location.offset,
-                                               "64-bit Number results are not supported",
-                                               input.location.source });
             else {
                 if (! output_.request.fallible)
                     return std::unexpected(Error { input.location.offset,
@@ -1275,58 +1383,97 @@ public:
             auto inner = this->type(type.arguments[0], {}, true);
             if (! inner) return inner;
             value.kind = BindingType::Promise;
-            value.cpp  = "Promise<" +
-                         (inner->kind == BindingType::Void ? std::string("JsValue") : inner->cpp) +
-                         ">";
-            value.raw  = "Promise<JsValue>";
+            value.children.push_back(*inner);
+            value.cpp = "Promise<" +
+                        (inner->kind == BindingType::Void
+                             ? std::string(output_.request.legacy_numbers ? "JsValue" : "empty")
+                             : inner->cpp) +
+                        ">";
+            value.raw = "Promise<JsValue>";
+        } else if (type.name == "sequence" || type.name == "FrozenArray") {
+            if (type.arguments.size() != 1)
+                return std::unexpected(Error { 0, "sequence requires one type" });
+            auto inner = this->type(type.arguments[0], {}, true);
+            if (! inner) return inner;
+            value.kind = BindingType::Sequence;
+            value.children.push_back(*inner);
+            value.cpp = "Vec<" + inner->cpp + ">";
+            value.raw = "JsValue";
+        } else if (type.name == "record") {
+            if (type.arguments.size() != 2 ||
+                (type.arguments[0].name != "DOMString" && type.arguments[0].name != "USVString"))
+                return std::unexpected(Error { 0, "record requires string keys" });
+            auto inner = this->type(type.arguments[1], {}, true);
+            if (! inner) return inner;
+            value.kind = BindingType::Record;
+            value.children.push_back(*inner);
+            value.cpp = "wasmto::Record<" + inner->cpp + ">";
+            value.raw = "JsValue";
+        } else if (type.name == "union") {
+            value.kind = BindingType::Union;
+            value.cpp  = "wasmto::Union<";
+            for (const auto& alternative : type.arguments) {
+                auto inner = this->type(alternative, {}, true);
+                if (! inner) return inner;
+                if (inner->kind == BindingType::Void) {
+                    inner->kind = BindingType::Undefined;
+                    inner->cpp  = "empty";
+                    inner->raw  = "JsValue";
+                }
+                if (! value.children.empty()) value.cpp += ',';
+                value.cpp += inner->cpp;
+                value.children.push_back(std::move(*inner));
+            }
+            value.cpp += '>';
+            value.raw = "JsValue";
         } else if (type.name == "BufferSource")
             buffer("slice<byte>", "slice<byte>");
         else if (auto* dictionary = document_.dictionary(type.name)) {
-            if (dictionary->parent)
-                return std::unexpected(Error { input.location.offset,
-                                               "selected dictionary inheritance is not supported",
-                                               input.location.source });
-            for (auto& m : dictionary->members)
-                if (m.type.name != "boolean" && m.type.name != "unsigned long long")
-                    return std::unexpected(
-                        Error { input.location.offset,
-                                "selected dictionary member type is not supported",
-                                input.location.source });
             value.kind = BindingType::Dictionary;
             value.cpp  = dictionary->name;
             value.raw  = "JsValue";
             auto alias = output_.request.dictionary_aliases.find(value.cpp);
             if (alias != output_.request.dictionary_aliases.end()) value.cpp = alias->second;
-            if (! std::ranges::any_of(output_.dictionaries, [&](auto& old) {
-                    return old.name == value.cpp;
-                }))
-                output_.dictionaries.push_back(
-                    ResolvedDictionary { value.cpp, dictionary->members });
+            auto resolved = resolve_dictionary(*dictionary, value.cpp);
+            if (! resolved) return std::unexpected(resolved.error());
         } else if (auto* enumeration = document_.enumeration(type.name)) {
+            std::set<std::string> names;
+            for (const auto& item : enumeration->values)
+                if (! names.insert(enum_identifier(item)).second)
+                    return std::unexpected(
+                        Error { enumeration->location.offset,
+                                "conflicting generated enum value in " + enumeration->name,
+                                enumeration->location.source });
             value.kind = BindingType::Enumeration;
             value.cpp  = enumeration->name;
-            value.raw  = "String";
+            value.raw  = output_.request.legacy_numbers ? "String" : "JsValue";
             if (! std::ranges::any_of(output_.enumerations, [&](auto& old) {
                     return old.name == type.name;
                 }))
                 output_.enumerations.push_back(*enumeration);
         } else if (document_.interface(type.name) || type.name == "File" ||
                    type.name == "ArrayBuffer" || type.name == "AsyncIterator") {
-            value.kind = BindingType::Object;
-            value.cpp  = type.name;
-            value.raw  = "JsValue";
-            objects_.insert(type.name);
+            value.kind  = BindingType::Object;
+            value.cpp   = type.name;
+            value.raw   = "JsValue";
+            auto shared = output_.request.shared_types.find(type.name);
+            if (shared != output_.request.shared_types.end())
+                value.cpp = shared->second;
+            else
+                objects_.insert(type.name);
         } else
             return std::unexpected(Error { input.location.offset,
                                            "unsupported selected WebIDL type " + type.canonical(),
                                            input.location.source });
         if (value.nullable) {
-            if (value.kind != BindingType::Object &&
-                ! (result && value.kind == BindingType::String))
+            if (value.kind == BindingType::Buffer || value.kind == BindingType::Void)
                 return std::unexpected(
                     Error { 0, "unsupported nullable type " + type.canonical() });
             value.cpp = "Option<" + value.cpp + ">";
-            if (result) value.raw = "Option<" + value.raw + ">";
+            if (result && (value.kind == BindingType::Object || value.kind == BindingType::String))
+                value.raw = "Option<" + value.raw + ">";
+            else if (result)
+                value.raw = "JsValue";
         }
         return value;
     }
@@ -1355,9 +1502,20 @@ public:
         for (auto& root : output_.request.interfaces) {
             if (! roots.insert(root).second)
                 return std::unexpected(Error { 0, "duplicate selected interface " + root });
-            auto expanded = expanded_interface(document_, root);
+            auto expanded =
+                expanded_interface(document_, root, {}, output_.request.external_interfaces);
             if (! expanded) return std::unexpected(expanded.error());
+            if (expanded->setlike) {
+                expanded->operations.push_back(
+                    Operation { Type { "boolean" },
+                                "has",
+                                { Argument { *expanded->setlike, "value" } },
+                                expanded->exposures });
+                expanded->attributes.push_back(
+                    Attribute { Type { "unsigned long" }, "size", true, expanded->exposures });
+            }
             ResolvedInterface iface { root };
+            iface.namespace_ = expanded->namespace_;
             for (auto& selected : output_.request.members)
                 if (selected.owner == root) {
                     Operation op;
@@ -1392,10 +1550,29 @@ public:
                         }
                     }
                     auto cpp_name = selected.cpp_name.empty() ? snake(op.name) : selected.cpp_name;
+                    if (op.name == "constructor" || expanded->namespace_)
+                        return std::unexpected(
+                            Error { op.location.offset,
+                                    "unsupported selected constructor or namespace operation",
+                                    op.location.source });
                     if (! identifier_path(cpp_name, '_'))
                         return std::unexpected(Error { 0, "invalid C++ member name" });
                     auto result = type(op.result, selected.result, true);
                     if (! result) return std::unexpected(result.error());
+                    auto decodable = [&](const auto& self, const ResolvedType& value) -> bool {
+                        if (value.kind == BindingType::Dictionary ||
+                            value.kind == BindingType::Record || value.kind == BindingType::Union ||
+                            value.kind == BindingType::Optional)
+                            return false;
+                        return std::ranges::all_of(value.children, [&](const auto& child) {
+                            return self(self, child);
+                        });
+                    };
+                    if (! decodable(decodable, *result))
+                        return std::unexpected(Error { op.result.location.offset,
+                                                       "unsupported selected result conversion " +
+                                                           op.result.canonical(),
+                                                       op.result.location.source });
                     ResolvedMember method { root,
                                             op.name,
                                             cpp_name,
@@ -1435,10 +1612,22 @@ public:
                         }
                         auto resolved = type(input, mapping, false);
                         if (! resolved) return std::unexpected(resolved.error());
-                        if (arg.optional && defaulted.empty())
-                            defaulted = resolved->nullable                          ? "{}"
-                                        : resolved->kind == BindingType::Dictionary ? "{}"
-                                                                                    : "0";
+                        if (arg.optional && defaulted.empty()) {
+                            if (output_.request.legacy_numbers || resolved->nullable)
+                                defaulted =
+                                    resolved->nullable || resolved->kind == BindingType::Dictionary
+                                        ? "{}"
+                                        : "0";
+                            else {
+                                ResolvedType optional { BindingType::Optional,
+                                                        "Option<" + resolved->cpp + ">",
+                                                        "JsValue" };
+                                optional.children.push_back(std::move(*resolved));
+                                resolved  = std::move(optional);
+                                defaulted = "{}";
+                            }
+                        }
+                        if (defaulted == "[]") defaulted = "{}";
                         method.arguments.push_back(
                             ResolvedArgument { name, std::move(*resolved), defaulted, projection });
                     }
@@ -1504,7 +1693,10 @@ auto cpp_result(const ResolvedType& type, bool fallible) -> std::string {
     return fallible ? "Result<" + value + ",JsError>" : type.cpp;
 }
 auto cpp_parameter(const ResolvedType& type) -> std::string {
-    return type.kind == BindingType::Object || type.kind == BindingType::Dictionary
+    if (type.kind == BindingType::Sequence) return "slice<" + type.children[0].cpp + ">";
+    return type.kind == BindingType::Object || type.kind == BindingType::Dictionary ||
+                   type.kind == BindingType::Record || type.kind == BindingType::Union ||
+                   type.kind == BindingType::Optional
                ? "const " + type.cpp + "&"
                : type.cpp;
 }
@@ -1521,6 +1713,31 @@ auto lifted(const ResolvedType& type, std::string value) -> std::string {
     if (type.cpp == "usize") return "usize(" + value + ".to_primitive())";
     return value;
 }
+auto type_alias_identifier(std::string value) -> std::string {
+    value = enum_identifier(std::move(value));
+    std::string output;
+    bool        upper = false;
+    for (auto character : value) {
+        if (character == '_') {
+            upper = true;
+            continue;
+        }
+        output += upper ? static_cast<char>(std::toupper(static_cast<unsigned char>(character)))
+                        : character;
+        upper = false;
+    }
+    return output;
+}
+auto parameter_default(const ResolvedArgument& argument) -> std::string {
+    const auto& type  = argument.type;
+    const auto& value = argument.default_value;
+    if (value.empty()) return {};
+    if (value == "{}" || value == "null" || value == "[]") return "{}";
+    if (type.kind == BindingType::Enumeration && value.starts_with('"'))
+        return type.cpp + "::" + enum_identifier(value.substr(1, value.size() - 2));
+    if (type.kind == BindingType::String) return value + "_str";
+    return type.cpp + "(" + value + ")";
+}
 auto generate_module(const ResolvedBindings& bindings) -> std::string {
     const auto&        r = bindings.request;
     std::ostringstream out;
@@ -1534,46 +1751,31 @@ auto generate_module(const ResolvedBindings& bindings) -> std::string {
             << "Tag>;\n";
     for (auto& e : bindings.enumerations) {
         out << "enum class " << e.name << " {";
-        for (std::size_t i = 0; i < e.values.size(); ++i) {
-            if (i) out << ",";
-            auto n = snake(e.values[i]);
-            n[0]   = static_cast<char>(std::toupper(n[0]));
-            out << n;
-        }
-        out << "};\n";
-        out << "inline auto convert_" << snake(e.name) << "(ref<str> value)->" << e.name << " {\n";
-        for (auto& v : e.values) {
-            auto n = snake(v);
-            n[0]   = static_cast<char>(std::toupper(n[0]));
-            out << "if(value==" << cpp_string(v) << "_str)return " << e.name << "::" << n << ";\n";
-        }
-        out << "rstd::panic{\"Unknown WebIDL enum value\"};\n}\n";
-    }
-    for (auto& d : bindings.dictionaries) {
-        out << "class " << d.name << " {\npublic:\n";
-        for (auto& m : d.members) {
-            auto n       = snake(m.name);
-            auto boolean = m.type.name == "boolean";
-            auto cpp     = boolean ? "bool" : "double";
-            auto getter  = r.getters.find(m.name);
-            auto gn      = getter == r.getters.end() ? n + "_value" : getter->second;
-            out << "constexpr auto " << n << "(" << cpp << " value)->" << d.name << "& {" << n
-                << "_=value;return *this;}\n";
-            out << "constexpr auto " << gn << "()const->" << cpp << " {return " << n << "_;}\n";
-        }
-        out << "auto to_value()const->JsValue {auto result=JsValue::object();\n";
-        for (auto& m : d.members) {
-            auto n = snake(m.name);
-            out << "result.set_property(" << cpp_string(m.name)
-                << "_str, JsValue::" << (m.type.name == "boolean" ? "boolean(" : "number(f64(") << n
-                << "_" << (m.type.name == "boolean" ? ")" : "))") << ");\n";
-        }
-        out << "return result;}\nprivate:\n";
-        for (auto& m : d.members)
-            out << (m.type.name == "boolean" ? "bool" : "double") << " " << snake(m.name) << "_{"
-                << (m.default_value.empty() ? "0" : m.default_value) << "};\n";
+        for (auto& value : e.values) out << enum_identifier(value) << ',';
         out << "};\n";
     }
+    out << "}\nexport namespace wasmto {\n";
+    for (auto& e : bindings.enumerations) {
+        auto cpp = r.cpp_namespace + "::" + e.name;
+        out << "template<> struct ValueCodec<" << cpp << "> {\nstatic auto encode(" << cpp
+            << " value)->Result<JsValue,JsError>{\nswitch(value){\n";
+        for (auto& value : e.values)
+            out << "case " << cpp << "::" << enum_identifier(value) << ":return Ok(JsValue::string("
+                << cpp_string(value) << "_str));\n";
+        out << "}return Err(JsError(JsValue::error(\"Unknown WebIDL enum value\"_str)));}\nstatic "
+               "auto decode(JsValue value)->Result<"
+            << cpp << ",JsError>{auto text=value.as_string();\nif(text.is_some()){\n";
+        for (auto& value : e.values)
+            out << "if(text->as_str()==" << cpp_string(value) << "_str)return Ok(" << cpp
+                << "::" << enum_identifier(value) << ");\n";
+        out << "}return Err(JsError(JsValue::error(\"Unknown WebIDL enum value\"_str)));}\n};\n";
+    }
+    out << "}\nexport namespace " << r.cpp_namespace << " {\n";
+    for (auto& e : bindings.enumerations)
+        out << "inline auto convert_" << snake(e.name) << "(ref<str> value)->" << e.name
+            << " {return wasmto::decode_js_value<" << e.name
+            << ">(JsValue::string(value)).unwrap();}\n";
+    for (auto& d : bindings.dictionaries) out << "class " << d.name << ";\n";
     for (auto& [alias, name] : r.dictionary_aliases)
         out << "using " << alias << "=" << name << ";\n";
     for (auto& i : bindings.interfaces)
@@ -1586,50 +1788,94 @@ auto generate_module(const ResolvedBindings& bindings) -> std::string {
                 << m.identity << "(JsValue receiver";
             for (auto& a : m.arguments)
                 out << "," << (a.projected_field.empty() ? a.type.raw : "JsValue") << " " << a.name;
-            auto raw = m.result.raw;
             out << ")->"
-                << (r.fallible ? "Result<" + raw + ",JsError>"
-                               : (m.result.kind == BindingType::Void ? "void" : raw))
+                << (r.fallible ? "Result<" + m.result.raw + ",JsError>"
+                               : (m.result.kind == BindingType::Void ? "void" : m.result.raw))
                 << ";\n";
         }
     out << "#endif\n}\n";
     for (auto& i : bindings.interfaces) {
-        out << "class " << i.name << " {\npublic:\nexplicit " << i.name
-            << "(JsValue value):value_(rstd::move(value)){}\nexplicit " << i.name
-            << "(wasmto::Handle<" << i.name
-            << "Tag> value):value_(value.into_value()){}\nstatic auto from_raw(u32 value)->"
-            << i.name << " {return " << i.name
-            << "(JsValue::from_raw(value));}\nauto raw()const->u32{return value_.raw();}\nauto "
-               "value()const->const JsValue&{return value_;}\nauto into_value()->JsValue{return "
-               "rstd::move(value_);}\n";
+        out << "class " << i.name << " {\npublic:\n";
+        if (! i.namespace_)
+            out << "explicit " << i.name << "(JsValue value):value_(rstd::move(value)){}\nexplicit "
+                << i.name << "(wasmto::Handle<" << i.name
+                << "Tag> value):value_(value.into_value()){}\nstatic auto from_raw(u32 value)->"
+                << i.name << " {return " << i.name
+                << "(JsValue::from_raw(value));}\nauto raw()const->u32{return value_.raw();}\nauto "
+                   "value()const->const JsValue&{return value_;}\nauto "
+                   "into_value()->JsValue{return rstd::move(value_);}\n";
         for (auto& c : i.constants)
             out << "inline static constexpr u32 " << c.name << "=u32(" << c.value << ");\n";
         for (auto& m : i.members) {
             out << "auto " << m.cpp_name << "(";
             for (std::size_t j = 0; j < m.arguments.size(); ++j) {
-                auto& a = m.arguments[j];
-                if (j) out << ",";
-                out << cpp_parameter(a.type) << " " << a.name;
-                if (! a.default_value.empty())
-                    out << "="
-                        << (a.default_value == "null" ? std::string("{}")
-                            : a.type.kind == BindingType::Scalar ||
-                                    a.type.kind == BindingType::IntegerNumber
-                                ? a.type.cpp + "(" + a.default_value + ")"
-                                : a.default_value);
+                if (j) out << ',';
+                out << cpp_parameter(m.arguments[j].type) << " " << m.arguments[j].name;
             }
             out << ")const->" << cpp_result(m.result, r.fallible) << ";\n";
         }
-        out << "private:\nJsValue value_;\n};\n";
+        if (! i.namespace_) out << "private:\nJsValue value_;\n";
+        out << "};\n";
+    }
+    for (auto& d : bindings.dictionaries) {
+        out << "class " << d.name << " {\npublic:\n";
+        for (auto& m : d.members) {
+            auto name = snake(m.name);
+            if (m.type.kind == BindingType::Union || m.type.kind == BindingType::Record ||
+                m.type.kind == BindingType::Sequence)
+                out << "using " << type_alias_identifier(m.name) << "=" << m.type.cpp << ";\n";
+            auto getter      = r.getters.find(m.name);
+            auto getter_name = getter == r.getters.end() ? name + "_value" : getter->second;
+            out << (r.legacy_numbers ? "constexpr " : "") << "auto " << name << "(" << m.type.cpp
+                << " value)->" << d.name << "& {" << name
+                << "_=" << (r.legacy_numbers ? "rstd::move(value)" : "Some(rstd::move(value))")
+                << ";return *this;}\n";
+            if (m.type.kind == BindingType::String)
+                out << "auto " << name << "(ref<str> value)->" << d.name << "& {return " << name
+                    << "(String::make(value));}\n";
+            out << (r.legacy_numbers ? "constexpr " : "") << "auto " << getter_name << "()const->"
+                << (r.legacy_numbers ? m.type.cpp : "const Option<" + m.type.cpp + ">&")
+                << " {return " << name << "_;}\n";
+        }
+        out << "auto try_to_value()const->Result<JsValue,JsError> {auto "
+               "output=JsValue::object();\n";
+        for (auto& m : d.members) {
+            auto name = snake(m.name);
+            if (! r.legacy_numbers) {
+                if (m.required)
+                    out << "if(" << name << "_.is_none())return Err(JsError(JsValue::error("
+                        << cpp_string("Missing required field " + d.name + "." + m.name)
+                        << "_str)));\n";
+                out << "if(" << name << "_.is_some()){\n";
+            }
+            out << "auto encoded_" << name << "=wasmto::encode_js_value("
+                << (r.legacy_numbers ? "" : "*") << name << "_);\nif(encoded_" << name
+                << ".is_err())return Err(rstd::move(encoded_" << name
+                << ").unwrap_err());\noutput.set_property(" << cpp_string(m.name)
+                << "_str,*encoded_" << name << ");\n";
+            if (! r.legacy_numbers) out << "}\n";
+        }
+        out << "return Ok(rstd::move(output));}\n";
+        if (r.legacy_numbers)
+            out << "auto to_value()const->JsValue {return try_to_value().unwrap();}\n";
+        out << "private:\n";
+        for (auto& m : d.members) {
+            out << (r.legacy_numbers ? m.type.cpp : "Option<" + m.type.cpp + ">") << " "
+                << snake(m.name) << "_{";
+            if (r.legacy_numbers) out << (m.default_value.empty() ? "0" : m.default_value);
+            out << "};\n";
+        }
+        out << "};\n";
     }
     out << "#if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN\n";
     for (auto& i : bindings.interfaces)
         for (auto& m : i.members) {
             out << "inline auto " << i.name << "::" << m.cpp_name << "(";
             for (std::size_t j = 0; j < m.arguments.size(); ++j) {
-                if (j) out << ",";
-                auto& a = m.arguments[j];
+                if (j) out << ',';
+                const auto& a = m.arguments[j];
                 out << cpp_parameter(a.type) << " " << a.name;
+                if (! a.default_value.empty()) out << '=' << parameter_default(a);
             }
             out << ")const->" << cpp_result(m.result, r.fallible) << " {\n";
             for (auto& a : m.arguments) {
@@ -1641,23 +1887,46 @@ auto generate_module(const ResolvedBindings& bindings) -> std::string {
                     out << "auto arg_" << a.name << "=wasmto::abi::safe_number(" << a.name
                         << ");if(arg_" << a.name << ".is_err())return Err(rstd::move(arg_" << a.name
                         << ").unwrap_err());\n";
+                else if (a.type.kind == BindingType::Dictionary ||
+                         a.type.kind == BindingType::Enumeration ||
+                         a.type.kind == BindingType::Sequence ||
+                         a.type.kind == BindingType::Record || a.type.kind == BindingType::Union ||
+                         a.type.kind == BindingType::Optional) {
+                    out << "auto arg_" << a.name << "=";
+                    if (a.type.kind == BindingType::Sequence)
+                        out << "wasmto::encode_js_sequence(" << a.name << ")";
+                    else if (a.type.kind == BindingType::Optional)
+                        out << a.name
+                            << ".is_none()?Result<JsValue,JsError>(Ok(JsValue::undefined())):"
+                               "wasmto::encode_js_value(*"
+                            << a.name << ")";
+                    else
+                        out << "wasmto::encode_js_value(" << a.name << ")";
+                    out << ";if(arg_" << a.name << ".is_err())"
+                        << (r.fallible ? "return Err(rstd::move(arg_" + a.name + ").unwrap_err());"
+                                       : "rstd::panic{\"WebIDL value conversion failed\"};")
+                        << "\n";
+                }
             }
             out << (m.result.kind == BindingType::Void && ! r.fallible ? "" : "auto result=")
                 << r.partition << "_abi::" << m.identity << "(value_";
             for (auto& a : m.arguments) {
-                out << ",";
+                out << ',';
                 if (! a.projected_field.empty())
                     out << "arg_" << a.name;
-                else if (a.type.kind == BindingType::IntegerNumber)
+                else if (a.type.kind == BindingType::IntegerNumber ||
+                         a.type.kind == BindingType::Dictionary ||
+                         a.type.kind == BindingType::Enumeration ||
+                         a.type.kind == BindingType::Sequence ||
+                         a.type.kind == BindingType::Record || a.type.kind == BindingType::Union ||
+                         a.type.kind == BindingType::Optional)
                     out << "*arg_" << a.name;
                 else if (a.type.kind == BindingType::Object) {
                     if (a.type.nullable)
                         out << a.name << ".is_some()?" << a.name << "->value():JsValue::null()";
                     else
                         out << a.name << (a.type.cpp == "JsValue" ? "" : ".value()");
-                } else if (a.type.kind == BindingType::Dictionary)
-                    out << a.name << ".to_value()";
-                else if (a.type.raw == "wasmto::BorrowedBytes")
+                } else if (a.type.raw == "wasmto::BorrowedBytes")
                     out << "wasmto::BorrowedBytes(" << a.name << ")";
                 else
                     out << a.name;
@@ -1665,11 +1934,18 @@ auto generate_module(const ResolvedBindings& bindings) -> std::string {
             out << ");\n";
             if (r.fallible)
                 out << "if(result.is_err())return Err(rstd::move(result).unwrap_err());\n";
+            auto value = r.fallible ? std::string("rstd::move(result).unwrap()")
+                                    : std::string("rstd::move(result)");
             if (m.result.kind == BindingType::Void) {
                 if (r.fallible) out << "return Ok(empty{});\n";
+            } else if (m.result.raw == "JsValue" && m.result.kind != BindingType::Promise) {
+                out << "return wasmto::decode_js_value<" << m.result.cpp << ">(" << value << ")"
+                    << (r.fallible ? ";\n" : ".unwrap();\n");
+            } else if (m.result.kind == BindingType::IntegerNumber) {
+                out << "return wasmto::decode_js_value<" << m.result.cpp << ">(JsValue::number("
+                    << value << "));\n";
             } else if (m.result.nullable) {
-                out << "auto value="
-                    << (r.fallible ? "rstd::move(result).unwrap()" : "rstd::move(result)") << ";\n";
+                out << "auto value=" << value << ";\n";
                 if (r.fallible)
                     out << "if(value.is_none())return Ok(" << m.result.cpp << "{});return Ok(Some("
                         << lifted(m.result, "rstd::move(*value)") << "));\n";
@@ -1677,10 +1953,8 @@ auto generate_module(const ResolvedBindings& bindings) -> std::string {
                     out << "if(value.is_none())return None();return Some("
                         << lifted(m.result, "rstd::move(*value)") << ");\n";
             } else {
-                auto value = lifted(
-                    m.result, r.fallible ? "rstd::move(result).unwrap()" : "rstd::move(result)");
-                out << "return " << (r.fallible ? "Ok(" : "") << value << (r.fallible ? ")" : "")
-                    << ";\n";
+                out << "return " << (r.fallible ? "Ok(" : "") << lifted(m.result, value)
+                    << (r.fallible ? ")" : "") << ";\n";
             }
             out << "}\n";
         }
@@ -1761,8 +2035,9 @@ auto filesystem_request(const Document& document) -> GenerationRequest {
         for (auto& a : i.attributes) r.members.push_back(MemberSelection { i.name, a.name });
         if (i.iterable) r.members.push_back(MemberSelection { i.name, "entries()" });
     }
-    r.opaque_dependencies  = { "ArrayBuffer" };
-    r.compatibility_source = R"cpp(
+    r.shared_types["ArrayBuffer"] = "wasmto::ArrayBuffer";
+    r.opaque_dependencies         = { "ArrayBuffer" };
+    r.compatibility_source        = R"cpp(
 namespace filesystem_abi {
 extern "C" [[clang::import_module("wasmto"),clang::import_name("__wasmto_runtime_storage_manager")]] auto storage_manager()->rstd::uint32_t;
 extern "C" [[clang::import_module("wasmto"),clang::import_name("__wasmto_runtime_file_array_buffer")]] auto file_array_buffer(rstd::uint32_t)->rstd::uint32_t;

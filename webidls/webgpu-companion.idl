@@ -1,0 +1,2 @@
+// Source: https://raw.githubusercontent.com/w3c/webref/36175abbc8feb71d121c448fd84b3e7a848975a6/ed/idl/html.idl
+enum PredefinedColorSpace { "srgb", "srgb-linear", "display-p3", "display-p3-linear" };

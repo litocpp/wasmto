@@ -1,0 +1,8 @@
+@import "./shared/style.css";
+.examples-home { width: min(100%, 1000px); margin: auto; padding: 56px clamp(20px, 5vw, 56px); }
+.examples-home h1 { padding-bottom: 28px; }
+.example-list { border-top: 1px solid var(--line); }
+.example-entry { display: grid; grid-template-columns: 52px minmax(0, 1fr) 32px; gap: 20px; align-items: center; min-height: 96px; padding: 20px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 26px; }
+.example-entry:hover { background: var(--surface); color: var(--accent-hover); }
+.example-number { font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 780px) { .examples-home { padding-block: 32px; } .example-entry { font-size: 22px; padding-inline: 0; grid-template-columns: 32px minmax(0, 1fr) 24px; } }

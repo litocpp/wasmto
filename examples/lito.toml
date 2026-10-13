@@ -1,6 +1,6 @@
 [workspace]
 name = "wasmto-examples"
-members = ["image-filter", "noise", "webgl-triangle", "web"]
+members = ["image-filter", "noise", "webgl-triangle", "webgpu-triangle", "web"]
 
 [workspace.package]
 version = "0.1.0"

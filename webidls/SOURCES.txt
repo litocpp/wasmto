@@ -1,0 +1,9 @@
+WebGPU IDL
+Source: https://github.com/w3c/webref/blob/36175abbc8feb71d121c448fd84b3e7a848975a6/ed/idl/webgpu.idl
+Revision: 36175abbc8feb71d121c448fd84b3e7a848975a6
+SHA-256: 2664031cb7350c67b776119431f180694a9557dc327ac7f1ef7f71aaf2d7b8d3
+License: WEBREF-LICENSE.txt
+
+WebGPU companion IDL
+PredefinedColorSpace is copied from the same revision of ed/idl/html.idl.
+External EventTarget and DOMException bases are declared in webgpu.bindings.

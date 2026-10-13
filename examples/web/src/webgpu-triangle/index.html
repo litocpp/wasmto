@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebGPU triangle | wasmto</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../shared/style.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main class="workbench">
+    <section class="preview" aria-label="Triangle preview">
+      <div class="preview-header"><h1>Triangle</h1><div class="preview-meta"><span>WebGPU</span><output id="resolution"></output></div></div>
+      <div class="viewport triangle-viewport"><canvas id="canvas" width="800" height="500" aria-label="Rotating triangle"></canvas><p class="placeholder" id="placeholder">Loading</p></div>
+      <div class="preview-status"><span id="status" role="status" aria-live="polite">Loading</span></div>
+      <pre class="error-detail" id="error" hidden></pre>
+    </section>
+    <aside class="inspector" aria-label="Playback controls">
+      <h2>Playback</h2>
+      <div class="control-group">
+        <div class="field"><span class="field-label">Elapsed</span><output class="readout" id="elapsed" aria-live="off">0.0 s</output></div>
+        <button class="button button--primary" id="toggle" type="button" disabled>Pause</button>
+        <button class="button" id="reset" type="button">Reset</button>
+      </div>
+      <button class="button save-button" id="download" type="button" disabled>Save PNG</button>
+    </aside>
+  </main>
+</body>
+</html>

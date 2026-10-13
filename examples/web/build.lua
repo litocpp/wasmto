@@ -1,10 +1,11 @@
 local esbuild = lito.tool("esbuild")
 local files = {}
 local entries = {
-  "home.js", "shared/ui.js", "shared/worker.js", "shared/controls.js", "shared/shell.js", "shared/style.css",
+  "home.js", "home.css", "shared/ui.js", "shared/worker.js", "shared/controls.js", "shared/shell.js", "shared/style.css",
   "image-filter/app.js", "image-filter/worker.js", "image-filter/style.css",
   "noise/app.js", "noise/worker.js", "noise/style.css",
   "webgl-triangle/app.js", "webgl-triangle/style.css",
+  "webgpu-triangle/app.js", "webgpu-triangle/style.css",
 }
 for _, entry in ipairs(entries) do
   files[#files + 1] = '"' .. entry .. '"'
@@ -12,7 +13,8 @@ for _, entry in ipairs(entries) do
   local outputs = { "site/" .. entry }
   local args = { "src/" .. entry, "--bundle", "--minify", "--format=esm", "--target=es2020",
                  "--external:../shared/*", "--external:./controls.js", "--outfile=@OUTPUT@" }
-  if entry == "shared/shell.js" then inputs[#inputs + 1] = "examples.mjs" end
+  if entry == "shared/shell.js" or entry == "home.js" then inputs[#inputs + 1] = "examples.mjs" end
+  if entry == "home.css" or entry == "home.js" then args[#args + 1] = "--external:./shared/*" end
   if entry == "image-filter/app.js" then
     args[#args] = "--outfile=@OUTPUT:1@"
     args[#args + 1] = "--loader:.jpg=file"
@@ -33,7 +35,7 @@ for _, entry in ipairs(entries) do
   end
   lito.run({ tool = esbuild, cwd = ".", args = args, inputs = inputs, outputs = outputs })
 end
-for _, entry in ipairs({ "index.html", "image-filter/index.html", "noise/index.html", "webgl-triangle/index.html",
+for _, entry in ipairs({ "index.html", "image-filter/index.html", "noise/index.html", "webgl-triangle/index.html", "webgpu-triangle/index.html",
                          "image-filter/SOURCES.txt",
                          "shared/fonts/OFL-Barlow.txt", "shared/fonts/OFL-Michroma.txt", "shared/fonts/SOURCES.txt" }) do
   files[#files + 1] = '"' .. entry .. '"'

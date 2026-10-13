@@ -1,0 +1,127 @@
+module | wasmto.web
+partition | webgpu
+namespace | wasmto::web
+source | https://gpuweb.github.io/gpuweb/
+fallible | true
+external-interface | EventTarget
+external-interface | DOMException
+shared-type | ArrayBuffer | wasmto::ArrayBuffer
+interface | GPU
+member | GPU | requestAdapter(GPURequestAdapterOptions)
+member | GPU | getPreferredCanvasFormat()
+interface | GPUAdapter
+member | GPUAdapter | requestDevice(GPUDeviceDescriptor)
+member | GPUAdapter | features
+member | GPUAdapter | limits
+interface | GPUSupportedFeatures
+member | GPUSupportedFeatures | has(DOMString)
+member | GPUSupportedFeatures | size
+interface | GPUSupportedLimits
+member | GPUSupportedLimits | maxTextureDimension2D
+member | GPUSupportedLimits | maxBufferSize
+member | GPUSupportedLimits | maxStorageBufferBindingSize
+member | GPUSupportedLimits | maxComputeWorkgroupsPerDimension
+interface | GPUDevice
+member | GPUDevice | queue
+member | GPUDevice | createBuffer(GPUBufferDescriptor)
+member | GPUDevice | createShaderModule(GPUShaderModuleDescriptor)
+member | GPUDevice | createRenderPipeline(GPURenderPipelineDescriptor)
+member | GPUDevice | createComputePipeline(GPUComputePipelineDescriptor)
+member | GPUDevice | createRenderPipelineAsync(GPURenderPipelineDescriptor)
+member | GPUDevice | createComputePipelineAsync(GPUComputePipelineDescriptor)
+member | GPUDevice | createBindGroup(GPUBindGroupDescriptor)
+member | GPUDevice | createCommandEncoder(GPUCommandEncoderDescriptor)
+member | GPUDevice | destroy()
+member | GPUDevice | pushErrorScope(GPUErrorFilter)
+member | GPUDevice | popErrorScope()
+member | GPUDevice | lost
+interface | GPUShaderModule
+member | GPUShaderModule | getCompilationInfo()
+interface | GPUCompilationInfo
+member | GPUCompilationInfo | messages
+interface | GPUCompilationMessage
+member | GPUCompilationMessage | message
+member | GPUCompilationMessage | type
+member | GPUCompilationMessage | lineNum
+member | GPUCompilationMessage | linePos
+member | GPUCompilationMessage | offset
+member | GPUCompilationMessage | length
+interface | GPURenderPipeline
+member | GPURenderPipeline | getBindGroupLayout(unsigned long)
+interface | GPUComputePipeline
+member | GPUComputePipeline | getBindGroupLayout(unsigned long)
+interface | GPUCanvasContext
+member | GPUCanvasContext | configure(GPUCanvasConfiguration)
+member | GPUCanvasContext | unconfigure()
+member | GPUCanvasContext | getCurrentTexture()
+interface | GPUTexture
+member | GPUTexture | createView(GPUTextureViewDescriptor)
+member | GPUTexture | width
+member | GPUTexture | height
+member | GPUTexture | format
+member | GPUTexture | destroy()
+interface | GPUBuffer
+member | GPUBuffer | size
+member | GPUBuffer | usage
+member | GPUBuffer | mapState
+member | GPUBuffer | mapAsync(GPUMapModeFlags,GPUSize64,GPUSize64)
+member | GPUBuffer | getMappedRange(GPUSize64,GPUSize64)
+member | GPUBuffer | unmap()
+member | GPUBuffer | destroy()
+interface | GPUQueue
+member | GPUQueue | submit(sequence<GPUCommandBuffer>)
+member | GPUQueue | onSubmittedWorkDone()
+member | GPUQueue | writeBuffer(GPUBuffer,GPUSize64,AllowSharedBufferSource,GPUSize64,GPUSize64) | write_buffer_bytes | data=bytes
+member | GPUQueue | writeBuffer(GPUBuffer,GPUSize64,AllowSharedBufferSource,GPUSize64,GPUSize64) | write_buffer_f32 | data=f32
+member | GPUQueue | writeBuffer(GPUBuffer,GPUSize64,AllowSharedBufferSource,GPUSize64,GPUSize64) | write_buffer_u32 | data=u32
+interface | GPUCommandEncoder
+member | GPUCommandEncoder | beginRenderPass(GPURenderPassDescriptor)
+member | GPUCommandEncoder | beginComputePass(GPUComputePassDescriptor)
+member | GPUCommandEncoder | copyBufferToBuffer(GPUBuffer,GPUSize64,GPUBuffer,GPUSize64,GPUSize64)
+member | GPUCommandEncoder | finish(GPUCommandBufferDescriptor)
+interface | GPURenderPassEncoder
+member | GPURenderPassEncoder | setPipeline(GPURenderPipeline)
+member | GPURenderPassEncoder | setBindGroup(GPUIndex32,GPUBindGroup?,sequence<GPUBufferDynamicOffset>)
+member | GPURenderPassEncoder | setVertexBuffer(GPUIndex32,GPUBuffer?,GPUSize64,GPUSize64)
+member | GPURenderPassEncoder | draw(GPUSize32,GPUSize32,GPUSize32,GPUSize32)
+member | GPURenderPassEncoder | end()
+interface | GPUComputePassEncoder
+member | GPUComputePassEncoder | setPipeline(GPUComputePipeline)
+member | GPUComputePassEncoder | setBindGroup(GPUIndex32,GPUBindGroup?,sequence<GPUBufferDynamicOffset>)
+member | GPUComputePassEncoder | dispatchWorkgroups(GPUSize32,GPUSize32,GPUSize32)
+member | GPUComputePassEncoder | end()
+interface | GPUError
+member | GPUError | message
+interface | GPUDeviceLostInfo
+member | GPUDeviceLostInfo | reason
+member | GPUDeviceLostInfo | message
+interface | GPUBufferUsage
+constant | GPUBufferUsage | MAP_READ
+constant | GPUBufferUsage | MAP_WRITE
+constant | GPUBufferUsage | COPY_SRC
+constant | GPUBufferUsage | COPY_DST
+constant | GPUBufferUsage | INDEX
+constant | GPUBufferUsage | VERTEX
+constant | GPUBufferUsage | UNIFORM
+constant | GPUBufferUsage | STORAGE
+constant | GPUBufferUsage | INDIRECT
+constant | GPUBufferUsage | QUERY_RESOLVE
+interface | GPUMapMode
+constant | GPUMapMode | READ
+constant | GPUMapMode | WRITE
+interface | GPUTextureUsage
+constant | GPUTextureUsage | COPY_SRC
+constant | GPUTextureUsage | COPY_DST
+constant | GPUTextureUsage | TEXTURE_BINDING
+constant | GPUTextureUsage | STORAGE_BINDING
+constant | GPUTextureUsage | RENDER_ATTACHMENT
+interface | GPUShaderStage
+constant | GPUShaderStage | VERTEX
+constant | GPUShaderStage | FRAGMENT
+constant | GPUShaderStage | COMPUTE
+interface | GPUColorWrite
+constant | GPUColorWrite | RED
+constant | GPUColorWrite | GREEN
+constant | GPUColorWrite | BLUE
+constant | GPUColorWrite | ALPHA
+constant | GPUColorWrite | ALL

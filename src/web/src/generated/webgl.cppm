@@ -19,6 +19,10 @@ struct WebGLUniformLocationTag;
 using WebGLUniformLocation = wasmto::Handle<WebGLUniformLocationTag>;
 struct WebGLVertexArrayObjectTag;
 using WebGLVertexArrayObject = wasmto::Handle<WebGLVertexArrayObjectTag>;
+}
+export namespace wasmto {
+}
+export namespace wasmto::web {
 class WebGL2RenderingContext;
 struct WebGL2RenderingContextTag;
 namespace webgl_abi {
@@ -141,7 +145,7 @@ auto get_attrib_location(const WebGLProgram& program,ref<str> name)const->Result
 auto enable_vertex_attrib_array(u32 index)const->Result<empty,JsError>;
 auto vertex_attrib_pointer(u32 index,i32 size,u32 type,bool normalized,i32 stride,i64 offset)const->Result<empty,JsError>;
 auto get_uniform_location(const WebGLProgram& program,ref<str> name)const->Result<Option<WebGLUniformLocation>,JsError>;
-auto uniform_matrix4fv(const Option<WebGLUniformLocation>& location,bool transpose,slice<f32> data,u64 srcOffset=u64(0),u32 srcLength=u32(0))const->Result<empty,JsError>;
+auto uniform_matrix4fv(const Option<WebGLUniformLocation>& location,bool transpose,slice<f32> data,u64 srcOffset,u32 srcLength)const->Result<empty,JsError>;
 auto viewport(i32 x,i32 y,i32 width,i32 height)const->Result<empty,JsError>;
 auto clear_color(f32 red,f32 green,f32 blue,f32 alpha)const->Result<empty,JsError>;
 auto clear(u32 mask)const->Result<empty,JsError>;
@@ -172,7 +176,7 @@ return Ok(empty{});
 inline auto WebGL2RenderingContext::get_shader_parameter(const WebGLShader& shader,u32 pname)const->Result<JsValue,JsError> {
 auto result=webgl_abi::webgl_web_gl2_rendering_context_get_shader_parameter(value_,shader.value(),pname);
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
-return Ok(rstd::move(result).unwrap());
+return wasmto::decode_js_value<JsValue>(rstd::move(result).unwrap());
 }
 inline auto WebGL2RenderingContext::get_shader_info_log(const WebGLShader& shader)const->Result<Option<String>,JsError> {
 auto result=webgl_abi::webgl_web_gl2_rendering_context_get_shader_info_log(value_,shader.value());
@@ -204,7 +208,7 @@ return Ok(empty{});
 inline auto WebGL2RenderingContext::get_program_parameter(const WebGLProgram& program,u32 pname)const->Result<JsValue,JsError> {
 auto result=webgl_abi::webgl_web_gl2_rendering_context_get_program_parameter(value_,program.value(),pname);
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
-return Ok(rstd::move(result).unwrap());
+return wasmto::decode_js_value<JsValue>(rstd::move(result).unwrap());
 }
 inline auto WebGL2RenderingContext::get_program_info_log(const WebGLProgram& program)const->Result<Option<String>,JsError> {
 auto result=webgl_abi::webgl_web_gl2_rendering_context_get_program_info_log(value_,program.value());
@@ -291,7 +295,7 @@ if(result.is_err())return Err(rstd::move(result).unwrap_err());
 auto value=rstd::move(result).unwrap();
 if(value.is_none())return Ok(Option<WebGLUniformLocation>{});return Ok(Some(WebGLUniformLocation::from_raw(rstd::move(*value).into_raw())));
 }
-inline auto WebGL2RenderingContext::uniform_matrix4fv(const Option<WebGLUniformLocation>& location,bool transpose,slice<f32> data,u64 srcOffset,u32 srcLength)const->Result<empty,JsError> {
+inline auto WebGL2RenderingContext::uniform_matrix4fv(const Option<WebGLUniformLocation>& location,bool transpose,slice<f32> data,u64 srcOffset=u64(0),u32 srcLength=u32(0))const->Result<empty,JsError> {
 auto arg_srcOffset=wasmto::abi::safe_number(srcOffset);if(arg_srcOffset.is_err())return Err(rstd::move(arg_srcOffset).unwrap_err());
 auto result=webgl_abi::webgl_web_gl2_rendering_context_uniform_matrix4fv(value_,location.is_some()?location->value():JsValue::null(),transpose,data,*arg_srcOffset,srcLength);
 if(result.is_err())return Err(rstd::move(result).unwrap_err());

@@ -15,6 +15,8 @@ sources = [
   "src/generated/webidl.cppm",
   "src/generated/webgl.cppm",
   "src/generated/webgl_metadata.cppm",
+  "src/generated/webgpu.cppm",
+  "src/generated/webgpu_metadata.cppm",
 ]
 
 [dependencies]

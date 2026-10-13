@@ -1,0 +1,20 @@
+[package]
+name = "wasmto-webgpu-triangle"
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+standard = "c++23"
+
+[[bin]]
+name = "webgpu-triangle"
+module = "wasmto.examples.webgpu_triangle"
+path = "src/main.cppm"
+source-root = "src"
+link-stdlib = false
+
+[dependencies]
+rstd-std = { workspace = true }
+wasmto = { workspace = true }
+wasmto-web = { workspace = true }
+wasmto-macro = { workspace = true }
+wasmto-bindgen = { workspace = true, usage = "tool" }
