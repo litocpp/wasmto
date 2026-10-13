@@ -1,6 +1,13 @@
 version = 1
 
 [[packages]]
+name = "linoise"
+version = "0.1.0"
+dependencies = [
+  "rstd-core",
+]
+
+[[packages]]
 name = "rstd-alloc"
 version = "0.1.7"
 dependencies = [
@@ -91,6 +98,27 @@ dependencies = [
 [[packages]]
 name = "wasmto-metadata"
 version = "0.1.0"
+
+[[packages]]
+name = "wasmto-noise"
+version = "0.1.0"
+dependencies = [
+  "linoise",
+  "rstd-std",
+  "wasmto",
+  "wasmto-bindgen",
+  "wasmto-macro",
+]
+
+[[packages]]
+name = "wasmto-numeric-tests"
+version = "0.1.0"
+dependencies = [
+  "rstd-std",
+  "wasmto",
+  "wasmto-bindgen",
+  "wasmto-macro",
+]
 
 [[packages]]
 name = "wasmto-tests"

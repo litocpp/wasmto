@@ -9,6 +9,7 @@ members = [
   "src/web",
   "src/webidl",
   "examples/image-filter",
+  "examples/noise",
 ]
 default-members = ["src/runtime"]
 
@@ -19,6 +20,7 @@ authors = ["hypengw <hypengwip@gmail.com>"]
 
 [workspace.dependencies]
 rstd-std = "0.1.7"
+linoise = "0.1.0"
 wasmto-metadata = { path = "src/metadata" }
 wasmto-macro = { path = "src/macro" }
 wasmto-bindgen = { path = "src/bindgen" }

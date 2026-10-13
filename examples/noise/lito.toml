@@ -1,0 +1,20 @@
+[package]
+name = "wasmto-noise"
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+standard = "c++23"
+
+[[example]]
+name = "noise"
+module = "wasmto.examples.noise"
+path = "src/main.cppm"
+source-root = "src"
+link-stdlib = false
+
+[dependencies]
+rstd-std = { workspace = true }
+linoise = { workspace = true }
+wasmto = { workspace = true }
+wasmto-macro = { workspace = true }
+wasmto-bindgen = { workspace = true }

@@ -120,8 +120,10 @@ auto classify_type(std::string value) -> std::optional<metadata::AbiType> {
         compact.find("slice<byte>") != std::string::npos ||
         compact.find("slice<u8>") != std::string::npos)
         return metadata::AbiType::Bytes;
-    if (compact.find("double") != std::string::npos) return metadata::AbiType::F64;
-    if (compact.find("float") != std::string::npos) return metadata::AbiType::F32;
+    if (compact.find("double") != std::string::npos || has_word(value, "f64"))
+        return metadata::AbiType::F64;
+    if (compact.find("float") != std::string::npos || has_word(value, "f32"))
+        return metadata::AbiType::F32;
     if (compact.find("bool") != std::string::npos) return metadata::AbiType::Bool;
     if (compact.find("uint32_t") != std::string::npos || compact.find("u32") != std::string::npos ||
         compact.find("unsignedint") != std::string::npos)
@@ -333,12 +335,31 @@ auto bare_type(std::string value) -> std::string {
     return value;
 }
 
+auto rstd_number(std::string_view value_type) -> bool {
+    const auto type = compact_type(bare_type(std::string(value_type)));
+    for (auto name : { "u32", "i32", "f32", "f64" }) {
+        if (type == name || type == std::string("rstd::") + name ||
+            type == std::string("rstd::prelude::") + name)
+            return true;
+    }
+    return false;
+}
+
 auto raw_value_type(metadata::AbiType abi, std::string_view value_type) -> std::string {
     if (abi == metadata::AbiType::Void) return "void";
     if (abi == metadata::AbiType::String || abi == metadata::AbiType::Bytes)
         return "rstd::uint64_t";
     if (abi == metadata::AbiType::JsValue || abi == metadata::AbiType::Promise)
         return "rstd::uint32_t";
+    if (rstd_number(value_type)) {
+        switch (abi) {
+        case metadata::AbiType::I32: return "rstd::int32_t";
+        case metadata::AbiType::U32: return "rstd::uint32_t";
+        case metadata::AbiType::F32: return "float";
+        case metadata::AbiType::F64: return "double";
+        default: break;
+        }
+    }
     return std::string(value_type);
 }
 
@@ -367,7 +388,8 @@ void append_raw_parameters(std::string& output, const Declaration& declaration) 
             output += "rstd::uint32_t __arg" + std::to_string(index);
         } else {
             append_separator();
-            output += parameter.type + " __arg" + std::to_string(index);
+            output +=
+                raw_value_type(parameter.abi, parameter.type) + " __arg" + std::to_string(index);
         }
     }
     if (declaration.result_fallible) {
@@ -395,6 +417,7 @@ auto import_argument(const Declaration::Parameter& parameter, std::size_t index)
         parameter.abi == metadata::AbiType::Promise) {
         return parameter.name + ".raw().to_primitive()";
     }
+    if (rstd_number(parameter.type)) return parameter.name + ".to_primitive()";
     return parameter.name;
 }
 
@@ -419,6 +442,7 @@ auto export_argument(const Declaration::Parameter& parameter, std::size_t index)
         parameter.abi == metadata::AbiType::Promise) {
         return bare_type(parameter.type) + "::from_raw(rstd::u32(__arg" + position + "))";
     }
+    if (rstd_number(parameter.type)) return bare_type(parameter.type) + "(__arg" + position + ")";
     return "__arg" + position;
 }
 
@@ -449,6 +473,8 @@ auto lifted_result(const Declaration& declaration, std::string_view value) -> st
         declaration.result == metadata::AbiType::Promise) {
         return declaration.result_value_type + "::from_raw(rstd::u32(" + std::string(value) + "))";
     }
+    if (rstd_number(declaration.result_value_type))
+        return bare_type(declaration.result_value_type) + "(" + std::string(value) + ")";
     return std::string(value);
 }
 
@@ -479,7 +505,7 @@ auto import_body(const Declaration& declaration, std::string_view raw_name) -> s
         return "{return " + bare_type(declaration.result_type) + "::from_raw(rstd::u32(" + call +
                "));}";
     }
-    return "{return " + call + ";}";
+    return "{return " + lifted_result(declaration, call) + ";}";
 }
 
 auto export_body(const Declaration& declaration) -> std::string {
@@ -508,6 +534,7 @@ auto export_body(const Declaration& declaration) -> std::string {
                               : "__result.into_value().into_raw().to_primitive()";
         return "{auto __result=" + call + ";return " + conversion + ";}";
     }
+    if (rstd_number(declaration.result_value_type)) return "{return " + call + ".to_primitive();}";
     return "{return " + call + ";}";
 }
 

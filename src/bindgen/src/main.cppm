@@ -395,6 +395,8 @@ auto generated_javascript(const std::vector<metadata::BindingRecord>& records)
                 output += "getObject(raw" + std::to_string(raw_index++) + ")";
             } else if (type == metadata::AbiType::Bool) {
                 output += "Boolean(raw" + std::to_string(raw_index++) + ")";
+            } else if (type == metadata::AbiType::U32) {
+                output += "(raw" + std::to_string(raw_index++) + " >>> 0)";
             } else {
                 output += "raw" + std::to_string(raw_index++);
             }
@@ -478,6 +480,8 @@ auto generated_javascript(const std::vector<metadata::BindingRecord>& records)
             output += "    return;\n";
         else if (record.result == metadata::AbiType::Bool)
             output += "    return Boolean(result);\n";
+        else if (record.result == metadata::AbiType::U32)
+            output += "    return result >>> 0;\n";
         else if (record.result == metadata::AbiType::String)
             output += "    return takeString(result);\n";
         else if (record.result == metadata::AbiType::Bytes)
