@@ -9,8 +9,9 @@ self.addEventListener("message", async ({ data }) => {
   try {
     api = await initialize();
     const start = performance.now();
-    const output = api.renderNoise(settings.algorithm, settings.seed, settings.dimensions,
-      settings.octaves, settings.lacunarity, settings.gain, settings.span, settings.z,
+    const output = api.renderField(settings.algorithm, settings.seed, settings.dimensions,
+      settings.mode, settings.octaves, settings.lacunarity, settings.gain,
+      settings.metric, settings.field, settings.jitter, settings.span, settings.offsetX, settings.offsetY, settings.z,
       settings.size, settings.palette);
     if (output.length !== settings.size * settings.size * 4) {
       throw new Error("Could not render these parameters. Adjust them and try again.");

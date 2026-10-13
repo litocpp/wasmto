@@ -1,5 +1,27 @@
-.noise-viewport, .preview-status { width: min(100%, calc(100svh - 300px)); }
+.noise-viewport, .preview-status, .canvas-hint { width: min(100%, calc(100svh - 330px)); }
 .noise-viewport { aspect-ratio: 1; margin-inline: auto; }
+.noise-viewport canvas { cursor: grab; touch-action: none; }
+.noise-viewport canvas[data-dragging="true"] { cursor: grabbing; }
+.canvas-hint { margin: 10px auto 0; color: var(--muted); font-size: 14px; }
+.parameter-group { border-bottom: 1px solid var(--line); padding-bottom: 18px; margin-bottom: 18px; }
+.parameter-group summary { cursor: pointer; min-height: 26px; color: #3a4851; font-weight: 600; }
+.parameter-group summary output { float: right; color: var(--muted); font-size: 14px; font-weight: 400; padding-top: 2px; }
+.parameter-fields { display: grid; gap: 14px; padding-top: 16px; }
+.noise-inspector .control-group { gap: 14px; padding-bottom: 18px; margin-bottom: 18px; }
+.noise-inspector .fieldset-fields { gap: 14px; }
+@media (min-width: 781px) {
+  .noise-inspector { display: flex; flex-direction: column; height: calc(100svh - 174px); }
+  .noise-inspector h2 { flex-shrink: 0; }
+  .parameter-scroll { min-height: 0; flex: 1; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
+  .noise-inspector .actions { flex-shrink: 0; margin-top: 16px; }
+}
 @media (max-width: 780px) {
-  .noise-viewport, .preview-status { width: 100%; }
+  .noise-viewport, .preview-status, .canvas-hint { width: 100%; }
+  .noise-inspector .control-group, .noise-inspector .fieldset-fields, .parameter-fields { gap: 18px; }
+  .parameter-group summary { min-height: 32px; }
+}
+@media (min-width: 781px) and (max-height: 900px) {
+  .noise-inspector { height: calc(100svh - 156px); }
+  .noise-inspector .control-group, .noise-inspector .fieldset-fields, .parameter-fields { gap: 10px; }
+  .parameter-group, .noise-inspector .control-group { padding-bottom: 14px; margin-bottom: 14px; }
 }
