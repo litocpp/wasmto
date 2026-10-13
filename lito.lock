@@ -72,6 +72,16 @@ dependencies = [
 ]
 
 [[packages]]
+name = "wasmto-image-filter"
+version = "0.1.0"
+dependencies = [
+  "rstd-std",
+  "wasmto",
+  "wasmto-bindgen",
+  "wasmto-macro",
+]
+
+[[packages]]
 name = "wasmto-macro"
 version = "0.1.0"
 dependencies = [

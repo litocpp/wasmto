@@ -1,0 +1,19 @@
+[package]
+name = "wasmto-image-filter"
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+standard = "c++23"
+
+[[example]]
+name = "image-filter"
+module = "wasmto.examples.image_filter"
+path = "src/main.cppm"
+source-root = "src"
+link-stdlib = false
+
+[dependencies]
+rstd-std = { workspace = true }
+wasmto = { workspace = true }
+wasmto-macro = { workspace = true }
+wasmto-bindgen = { workspace = true }
