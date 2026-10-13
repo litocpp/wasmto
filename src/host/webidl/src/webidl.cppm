@@ -1,21 +1,6 @@
-module;
-
-#include <algorithm>
-#include <array>
-#include <cctype>
-#include <expected>
-#include <iterator>
-#include <optional>
-#include <sstream>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-#include <map>
-#include <set>
-#include <functional>
-
 export module wasmto.webidl.core;
+
+import std;
 
 export namespace wasmto::webidl
 {
@@ -1705,22 +1690,22 @@ auto generate_module(const ResolvedBindings& bindings) -> std::string {
 auto module_metadata(const ResolvedBindings& b) -> std::string {
     std::ostringstream out;
     auto&              r = b.request;
-    out << "// clang-format off\nmodule;\n#include <array>\n#include <string_view>\nexport module "
-        << r.module << ":" << r.metadata_partition << ";\nexport namespace " << r.cpp_namespace
-        << "::" << r.metadata_partition << " {\ninline constexpr auto source=std::string_view("
-        << cpp_string(r.source)
-        << ");\nstruct Operation{std::string_view owner,name,result,exposure;};\n";
+    out << "// clang-format off\nexport module " << r.module << ":" << r.metadata_partition
+        << ";\nimport rstd.core;\nusing namespace rstd::literals;\nexport namespace "
+        << r.cpp_namespace << "::" << r.metadata_partition
+        << " {\ninline constexpr auto source=" << cpp_string(r.source)
+        << "_str;\nstruct Operation{rstd::ref<rstd::str> owner,name,result,exposure;};\n";
     auto names = [&](std::string_view name, const auto& values) {
-        out << "inline constexpr auto " << name << "=std::array<std::string_view," << values.size()
-            << ">{\n";
-        for (auto& value : values) out << cpp_string(value) << ",\n";
+        out << "inline constexpr auto " << name << "=rstd::array<rstd::ref<rstd::str>,"
+            << values.size() << ">{\n";
+        for (auto& value : values) out << cpp_string(value) << "_str,\n";
         out << "};\n";
     };
     names("interfaces", b.source_interfaces);
     names("dictionaries", b.source_dictionaries);
     names("enumerations", b.source_enumerations);
     names("dedicated_worker_interfaces", b.dedicated_worker_interfaces);
-    out << "inline constexpr auto operations=std::array<Operation," << b.source_operations.size()
+    out << "inline constexpr auto operations=rstd::array<Operation," << b.source_operations.size()
         << ">{\n";
     for (auto& m : b.source_operations) {
         std::string exposures;
@@ -1728,8 +1713,8 @@ auto module_metadata(const ResolvedBindings& b) -> std::string {
             if (! exposures.empty()) exposures += ",";
             exposures += e;
         }
-        out << "Operation{" << cpp_string(m.owner) << "," << cpp_string(m.name) << ","
-            << cpp_string(m.result) << "," << cpp_string(exposures) << "},\n";
+        out << "Operation{" << cpp_string(m.owner) << "_str," << cpp_string(m.name) << "_str,"
+            << cpp_string(m.result) << "_str," << cpp_string(exposures) << "_str},\n";
     }
     out << "};\n}\n// clang-format on\n";
     return out.str();

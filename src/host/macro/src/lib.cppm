@@ -1,16 +1,6 @@
-module;
-
-#include <cctype>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
 export module wasmto.macro;
 
+import std;
 import pmacro;
 import wasmto.metadata;
 

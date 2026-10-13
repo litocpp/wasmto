@@ -1,20 +1,6 @@
-module;
-
-#include <cctype>
-#include <cstddef>
-#include <cstdint>
-#include <cstdio>
-#include <expected>
-#include <filesystem>
-#include <fstream>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
 export module wasmto.bindgen;
 
+import std;
 import wasmto.bindgen.wasm;
 import wasmto.metadata;
 
@@ -629,12 +615,12 @@ auto run(const Options& options) -> std::expected<void, std::string> {
 auto main(int argc, char** argv) -> int {
     auto options = parse_options(argc, argv);
     if (! options) {
-        std::fprintf(stderr, "wasmto-bindgen: %s\n", options.error().c_str());
+        std::println(std::cerr, "wasmto-bindgen: {}", options.error());
         return 2;
     }
     auto result = run(*options);
     if (! result) {
-        std::fprintf(stderr, "wasmto-bindgen: %s\n", result.error().c_str());
+        std::println(std::cerr, "wasmto-bindgen: {}", result.error());
         return 1;
     }
     return 0;

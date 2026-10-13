@@ -1,15 +1,6 @@
-module;
-
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
 export module wasmto.metadata;
+
+import std;
 
 export namespace wasmto::metadata
 {

@@ -1,13 +1,13 @@
 [workspace]
 name = "wasmto"
 members = [
-  "src/metadata",
+  "src/host/metadata",
   "src/runtime",
-  "src/macro",
-  "src/bindgen",
+  "src/host/macro",
+  "src/host/bindgen",
   "src/futures",
   "src/web",
-  "src/webidl",
+  "src/host/webidl",
 ]
 default-members = ["src/runtime"]
 
@@ -18,9 +18,9 @@ authors = ["hypengw <hypengwip@gmail.com>"]
 
 [workspace.dependencies]
 rstd-std = "0.1.7"
-wasmto-metadata = { path = "src/metadata" }
-wasmto-macro = { path = "src/macro" }
-wasmto-bindgen = { path = "src/bindgen" }
+wasmto-metadata = { path = "src/host/metadata" }
+wasmto-macro = { path = "src/host/macro" }
+wasmto-bindgen = { path = "src/host/bindgen" }
 wasmto = { path = "src/runtime" }
 wasmto-futures = { path = "src/futures" }
 wasmto-web = { path = "src/web" }

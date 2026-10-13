@@ -13,4 +13,3 @@ archive = "wasmto"
 [dependencies]
 rstd-std = { workspace = true, pub = true }
 wasmto-macro = { workspace = true }
-wasmto-bindgen = { workspace = true }

@@ -1,17 +1,6 @@
-module;
-
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
 export module wasmto.bindgen.wasm;
 
+import std;
 import wasmto.metadata;
 
 export namespace wasmto::bindgen
