@@ -8,7 +8,7 @@ if (!directory || !base.startsWith("/") || !base.endsWith("/"))
 const root = fs.realpathSync(directory);
 const types = new Map([[".html", "text/html; charset=utf-8"], [".css", "text/css"],
   [".js", "text/javascript"], [".mjs", "text/javascript"], [".json", "application/json"],
-  [".wasm", "application/wasm"]]);
+  [".wasm", "application/wasm"], [".ttf", "font/ttf"], [".txt", "text/plain; charset=utf-8"]]);
 http.createServer((request, response) => {
   if (!["GET", "HEAD"].includes(request.method)) { response.writeHead(405); response.end(); return; }
   try {

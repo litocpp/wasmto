@@ -13,11 +13,11 @@ self.addEventListener("message", async ({ data }) => {
       settings.octaves, settings.lacunarity, settings.gain, settings.span, settings.z,
       settings.size, settings.palette);
     if (output.length !== settings.size * settings.size * 4) {
-      throw new Error("这些参数无法采样，请调整参数后重新生成。");
+      throw new Error("Could not render these parameters. Adjust them and try again.");
     }
     self.postMessage({ id, buffer: output.buffer, elapsed: performance.now() - start }, [output.buffer]);
   } catch (error) {
-    self.postMessage({ id, error: api ? error?.message ?? String(error)
-      : "噪音模块加载失败，请检查服务文件后重新生成。" });
+    self.postMessage({ id, restart: !api, error: api ? error?.message ?? String(error)
+      : "Could not load noise rendering. Try again." });
   }
 });

@@ -1,68 +1,44 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>linoise · 噪音实验台</title>
+  <title>Noise | wasmto</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="../shared/style.css">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <main>
-    <nav class="site-nav" aria-label="返回"><a href="../">wasmto / examples</a></nav>
-    <header>
-      <div><h1>linoise</h1><p>噪音实验台</p></div>
-      <button id="download" type="button" disabled>下载 PNG</button>
-    </header>
-    <div class="workbench">
-      <form id="controls" aria-label="噪音参数">
-        <label for="algorithm">算法</label>
-        <select id="algorithm"><option value="0">Perlin</option><option value="1" selected>Simplex</option></select>
-        <div class="seed-label"><label for="seed">Seed</label><button id="randomize" type="button">换一个</button></div>
-        <input id="seed" type="number" min="0" max="4294967295" step="1" value="42" required>
-        <label for="dimensions">采样空间</label>
-        <select id="dimensions"><option value="2" selected>二维</option><option value="3">三维切片</option></select>
-        <div class="parameter" id="slice-control" hidden>
-          <label for="z">Z 切片 <output for="z" id="z-value"></output></label>
-          <input id="z" type="range" min="-4" max="4" step="0.01" value="0.5">
-        </div>
-        <div class="parameter">
-          <label for="span">视野跨度 <output for="span" id="span-value"></output></label>
-          <input id="span" type="range" min="1" max="16" step="0.1" value="6">
-        </div>
-        <label class="toggle"><input id="fractal" type="checkbox" checked> fBm 叠加</label>
-        <fieldset id="fractal-controls">
-          <legend class="visually-hidden">fBm 参数</legend>
-          <div class="parameter">
-            <label for="octaves">Octaves <output for="octaves" id="octaves-value"></output></label>
-            <input id="octaves" type="range" min="1" max="8" step="1" value="5">
-          </div>
-          <div class="parameter">
-            <label for="gain">Gain <output for="gain" id="gain-value"></output></label>
-            <input id="gain" type="range" min="0" max="1" step="0.01" value="0.5">
-          </div>
-          <div class="parameter">
-            <label for="lacunarity">Lacunarity <output for="lacunarity" id="lacunarity-value"></output></label>
-            <input id="lacunarity" type="range" min="1" max="3" step="0.01" value="2">
-          </div>
+  <main class="workbench">
+    <section class="preview" aria-label="Noise preview">
+      <div class="preview-header"><h1>Noise</h1><div class="preview-meta"><span id="caption">Simplex / fBm</span><span id="space" hidden></span><output id="extent">512 × 512</output></div></div>
+      <div class="viewport noise-viewport"><canvas id="canvas" width="512" height="512" aria-label="Generated noise texture"></canvas><p class="placeholder" id="placeholder">Rendering</p></div>
+      <div class="preview-status"><span id="status" role="status" aria-live="polite">Rendering</span><output id="elapsed"></output></div>
+    </section>
+    <form class="inspector" id="controls" aria-label="Noise parameters">
+      <h2>Parameters</h2>
+      <div class="control-group">
+        <div class="field"><label id="algorithm-label" for="algorithm">Algorithm</label><ui-choice><select id="algorithm" name="algorithm"><option value="0">Perlin</option><option value="1" selected>Simplex</option></select></ui-choice></div>
+        <div class="field"><label id="dimensions-label" for="dimensions">Sampling</label><ui-choice><select id="dimensions" name="dimensions"><option value="2" selected>2D</option><option value="3">3D slice</option></select></ui-choice></div>
+        <div class="field" id="slice-control" hidden><label for="z">Z slice</label><ui-range precision="2"><input id="z" name="z" type="range" min="-4" max="4" step="0.01" value="0.5"></ui-range></div>
+        <div class="field"><label for="seed">Seed</label><div class="field-control"><ui-number><input id="seed" name="seed" type="number" min="0" max="4294967295" step="1" value="42" required></ui-number><button class="button button--compact" id="randomize" type="button">Randomize</button></div></div>
+        <div class="field"><label for="span">Scale</label><ui-range precision="1"><input id="span" name="span" type="range" min="1" max="16" step="0.1" value="6"></ui-range></div>
+      </div>
+      <div class="control-group">
+        <div class="field"><label for="fractal">fBm</label><ui-toggle><input id="fractal" name="fractal" type="checkbox" checked></ui-toggle></div>
+        <fieldset class="fieldset-fields" id="fractal-controls"><legend class="visually-hidden">fBm parameters</legend>
+          <div class="field"><label for="octaves">Octaves</label><ui-range><input id="octaves" name="octaves" type="range" min="1" max="8" step="1" value="5"></ui-range></div>
+          <div class="field"><label for="gain">Gain</label><ui-range precision="2"><input id="gain" name="gain" type="range" min="0" max="1" step="0.01" value="0.5"></ui-range></div>
+          <div class="field"><label for="lacunarity">Lacunarity</label><ui-range precision="2"><input id="lacunarity" name="lacunarity" type="range" min="1" max="3" step="0.01" value="2"></ui-range></div>
         </fieldset>
-        <div class="display-options">
-          <label for="palette">色带</label>
-          <select id="palette"><option value="0">灰度</option><option value="1">墨蓝</option></select>
-          <label for="size">分辨率</label>
-          <select id="size"><option value="256">256 × 256</option><option value="512" selected>512 × 512</option><option value="1024">1024 × 1024</option></select>
-        </div>
-        <button id="render" type="submit">重新生成</button>
-      </form>
-      <section class="preview" aria-label="噪音预览">
-        <div class="preview-heading"><h2 id="caption">Simplex / fBm</h2><span id="space">二维</span></div>
-        <div class="canvas-wrap"><canvas id="canvas" width="512" height="512" aria-label="生成的噪音纹理"></canvas><p id="placeholder">正在生成噪音…</p></div>
-        <div class="preview-footer"><span id="status" role="status" aria-live="polite">准备采样</span><span id="extent"></span></div>
-        <p class="hint">拖动参数观察纹理。相同 Seed 与参数会得到相同结果。fBm 通过多个频率叠加细节。</p>
-      </section>
-    </div>
+      </div>
+      <div class="control-group">
+        <div class="field"><label for="palette">Palette</label><ui-select><select id="palette" name="palette"><option value="0">Grayscale</option><option value="1">Ink</option></select></ui-select></div>
+        <div class="field"><label for="size">Resolution</label><ui-select><select id="size" name="size"><option value="256">256 × 256</option><option value="512" selected>512 × 512</option><option value="1024">1024 × 1024</option></select></ui-select></div>
+      </div>
+      <div class="actions"><button class="button button--primary" id="render" type="submit">Render</button><button class="button" id="download" type="button" disabled>Save PNG</button></div>
+    </form>
   </main>
 </body>
 </html>

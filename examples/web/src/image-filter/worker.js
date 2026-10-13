@@ -14,6 +14,6 @@ self.addEventListener("message", async ({ data }) => {
       elapsed: performance.now() - start }, [output.buffer]);
   } catch (error) {
     self.postMessage({ id, restart: !api, error: api ? error?.message ?? String(error)
-      : "图片处理模块加载失败，请检查服务文件后重试。" });
+      : "Could not load image processing. Try again." });
   }
 });

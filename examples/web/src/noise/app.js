@@ -1,3 +1,4 @@
+import { mountWorkbench } from "../shared/shell.js";
 import { downloadPng } from "../shared/ui.js";
 
 const form = document.querySelector("#controls");
@@ -6,7 +7,8 @@ const context = canvas.getContext("2d");
 const status = document.querySelector("#status");
 const download = document.querySelector("#download");
 const placeholder = document.querySelector("#placeholder");
-const fields = Object.fromEntries([...form.querySelectorAll("input, select")].map(field => [field.id, field]));
+const fields = Object.fromEntries([...form.elements].filter(field => field.name).map(field => [field.name, field]));
+mountWorkbench("noise", [{ key: "r", label: "Render", button: "#render" }, { key: "s", label: "Save PNG", button: "#download" }]);
 let worker;
 let nextId = 0;
 let revision = 0;
@@ -16,11 +18,13 @@ let completed;
 let timer;
 
 function createWorker() {
-  worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-  worker.addEventListener("message", ({ data }) => {
-    if (!active || data.id !== active.id) return;
+  const owner = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+  worker = owner;
+  owner.addEventListener("message", ({ data }) => {
+    if (owner !== worker || !active || data.id !== active.id) return;
     const request = active;
     active = undefined;
+    if (data.restart) { owner.terminate(); worker = undefined; }
     if (!pending && request.revision === revision) {
       if (data.error) fail(data.error);
       else {
@@ -32,20 +36,23 @@ function createWorker() {
         completed = settings;
         download.disabled = false;
         status.dataset.error = "false";
-        status.textContent = `已生成 · ${data.elapsed.toFixed(1)} ms`;
+        status.textContent = "Ready";
+        document.querySelector("#elapsed").textContent = `${data.elapsed.toFixed(1)} ms`;
         document.querySelector("#caption").textContent = `${settings.algorithm === 0 ? "Perlin" : "Simplex"}${settings.fractal ? " / fBm" : ""}`;
-        document.querySelector("#space").textContent = settings.dimensions === 2 ? "二维" : `三维 · Z = ${settings.z.toFixed(2)}`;
-        document.querySelector("#extent").textContent = `${settings.size} × ${settings.size} px`;
+        document.querySelector("#space").hidden = settings.dimensions === 2;
+        document.querySelector("#space").textContent = `3D slice / Z ${settings.z.toFixed(2)}`;
+        document.querySelector("#extent").textContent = `${settings.size} × ${settings.size}`;
       }
     }
     dispatch();
   });
-  worker.addEventListener("error", event => {
+  owner.addEventListener("error", event => {
+    if (owner !== worker) return;
     event.preventDefault();
-    worker.terminate();
+    owner.terminate();
     worker = undefined;
     active = pending = undefined;
-    fail("噪音模块运行失败，请重新生成。");
+    fail("Could not render noise. Try again.");
   });
 }
 
@@ -54,10 +61,10 @@ function fail(message) {
   download.disabled = true;
   canvas.hidden = true;
   placeholder.hidden = false;
-  placeholder.textContent = "调整参数后重新生成";
+  placeholder.textContent = "Render to preview";
   status.dataset.error = "true";
   status.textContent = message;
-  document.querySelector("#extent").textContent = "";
+  document.querySelector("#elapsed").textContent = "";
 }
 
 function dispatch() {
@@ -74,7 +81,7 @@ function render() {
   if (!form.reportValidity()) {
     pending = undefined;
     if (active) { worker.terminate(); worker = undefined; active = undefined; }
-    fail("Seed 需要是 0 到 4294967295 之间的整数。");
+    fail("Seed must be an integer from 0 to 4294967295.");
     return;
   }
   const settings = Object.fromEntries(Object.entries(fields).filter(([,field]) => field.type !== "checkbox")
@@ -85,16 +92,13 @@ function render() {
   completed = undefined;
   download.disabled = true;
   status.dataset.error = "false";
-  status.textContent = "正在采样…";
+  status.textContent = "Rendering";
   dispatch();
 }
 
 function updateControls() {
   document.querySelector("#slice-control").hidden = fields.dimensions.value !== "3";
   document.querySelector("#fractal-controls").disabled = !fields.fractal.checked;
-  for (const name of ["span", "z", "octaves", "gain", "lacunarity"]) {
-    document.querySelector(`#${name}-value`).value = Number(fields[name].value).toFixed(name === "octaves" ? 0 : 2);
-  }
 }
 
 form.addEventListener("input", () => {
@@ -105,7 +109,7 @@ form.addEventListener("input", () => {
   clearTimeout(timer);
   timer = setTimeout(render, 90);
   download.disabled = true;
-  status.textContent = "正在采样…";
+  status.textContent = "Rendering";
 });
 form.addEventListener("submit", event => { event.preventDefault(); render(); });
 document.querySelector("#randomize").addEventListener("click", () => {
@@ -121,5 +125,10 @@ download.addEventListener("click", async () => {
   catch (error) { status.textContent = error.message; }
 });
 
+window.addEventListener("pagehide", () => {
+  clearTimeout(timer);
+  worker?.terminate(); worker = undefined; active = pending = undefined;
+});
+window.addEventListener("pageshow", event => { if (event.persisted && !completed) render(); });
 updateControls();
 render();

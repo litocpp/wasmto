@@ -1,34 +1,8 @@
-main { max-width: 1200px; margin: auto; padding: 56px 32px 24px; }
-header { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; }
-h1 { font-size: clamp(28px, 4vw, 44px); font-weight: 600; letter-spacing: -.04em; margin: 0 0 12px; }
-header p, footer { color: #536879; line-height: 1.7; }
-header p { margin: 0; }
-.brand { font-size: 14px; white-space: nowrap; }
-.toolbar, .actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.toolbar { margin: 36px 0 24px; }
-button, .file-button { font: inherit; font-size: 14px; border: 1px solid #a8b8c7; border-radius: 6px; padding: 11px 18px; background: white; color: inherit; cursor: pointer; }
-button:hover, .file-button:hover { border-color: #245eaf; }
-.primary { color: white; background: #245eaf; border-color: #245eaf; }
-.file-button { position: relative; overflow: hidden; }
-.file-button input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
-#dimensions, figcaption span { color: #536879; font-size: 13px; }
-.previews { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-figure { margin: 0; min-width: 0; }
-figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
-figcaption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stage { min-height: 280px; aspect-ratio: 8 / 5; background: white; border: 1px solid #c0cdda; display: grid; place-items: center; padding: 16px; }
-canvas { display: block; max-width: 100%; max-height: 360px; object-fit: contain; width: auto; height: auto; }
-#placeholder { color: #536879; font-size: 14px; }
-.actions { margin-top: 24px; }
-#status { font-size: 14px; line-height: 1.6; margin: 0; flex: 1; min-width: 180px; }
-#status.error { color: #a52a36; }
-footer { font-size: 12px; margin-top: 40px; }
-@media (max-width: 720px) {
-  main { padding: 28px 18px 20px; }
-  header { display: block; }
-  .brand { display: block; margin-top: 18px; }
-  .toolbar { margin-top: 24px; }
-  .previews { grid-template-columns: 1fr; }
-  .stage { min-height: 200px; }
-  #status { flex-basis: 100%; }
+.image-comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; min-height: min(640px, calc(100svh - 260px)); align-content: center; }
+figure { min-width: 0; margin: 0; }
+figcaption { color: var(--muted); font-size: 16px; margin-bottom: 14px; }
+.image-viewport { width: 100%; aspect-ratio: 8 / 5; background: #e2e6e5; }
+.image-viewport canvas { width: 100%; height: 100%; object-fit: contain; }
+@media (max-width: 1000px) {
+  .image-comparison { grid-template-columns: 1fr; min-height: 0; gap: 24px; }
 }

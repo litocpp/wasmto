@@ -1,31 +1,8 @@
-main { max-width: 1160px; margin: 36px auto; padding: 0 28px; }
-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 30px; gap: 20px; }
-h1 { font-size: 44px; line-height: 1.1; font-weight: 650; letter-spacing: -1.8px; margin: 0; }
-header p { color: #607089; font-size: 15px; margin: 12px 0 0; }
-.medium { color: #607089; font-size: 13px; }
-.workbench { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 32px; align-items: start; }
-.preview { min-width: 0; }
-.canvas-wrap { position: relative; aspect-ratio: 8 / 5; background: #f9fbfd; border: 1px solid #ced8e3; border-radius: 4px; overflow: hidden; }
-canvas { display: block; width: 100%; height: 100%; }
-#placeholder { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; padding: 24px; color: #607089; text-align: center; line-height: 1.7; }
-.preview-footer { display: flex; justify-content: space-between; gap: 16px; margin-top: 14px; color: #607089; font-size: 12px; }
-#status[data-error="true"] { color: #a53333; }
-aside { padding: 24px; background: #f9fbfd; border-radius: 6px; }
-h2 { margin: 0 0 16px; font-size: 17px; font-weight: 550; }
-aside p { font-size: 13px; line-height: 1.8; color: #607089; margin: 0 0 24px; }
-button { width: 100%; cursor: pointer; background: #325db7; border: 1px solid #325db7; color: white; border-radius: 4px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; }
-button:hover { background: #284d9c; }
-#reset, #download { background: transparent; color: #325db7; border-color: #ced8e3; }
-#reset:hover, #download:hover { background: #e8edf2; }
-dl { border-top: 1px solid #ced8e3; display: grid; grid-template-columns: 1fr auto; gap: 12px; padding-top: 20px; margin: 14px 0 20px; font-size: 12px; }
-dt { color: #607089; }
-dd { margin: 0; font-variant-numeric: tabular-nums; }
-aside .hint { margin: 0; font-size: 12px; }
-#error { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; color: #a53333; line-height: 1.7; }
-@media (max-width: 720px) {
-  main { margin: 24px auto; padding: 0 18px; }
-  h1 { font-size: 32px; letter-spacing: -1px; }
-  .medium { display: none; }
-  .workbench { grid-template-columns: 1fr; gap: 24px; }
-  aside { padding: 22px; }
+.triangle-viewport { aspect-ratio: 8 / 5; width: 100%; max-height: calc(100svh - 252px); margin-block: 44px; background: #f9fbfd; }
+.save-button { width: 100%; }
+@media (max-width: 1000px) {
+  .triangle-viewport { margin-block: 20px; }
+}
+@media (max-width: 780px) {
+  .triangle-viewport { max-height: none; margin-block: 0; }
 }

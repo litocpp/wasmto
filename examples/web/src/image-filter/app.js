@@ -1,11 +1,14 @@
+import { mountWorkbench } from "../shared/shell.js";
 import { downloadPng } from "../shared/ui.js";
+import sampleUrl from "./lena.jpg";
 
 const element = id => document.getElementById(id);
 const original = element("original"), output = element("output");
 const originalContext = original.getContext("2d", { willReadFrequently: true });
 const file = element("file"), sample = element("sample");
 const process = element("process"), download = element("download");
-let worker, pending, request = 0, filename = "sample", hasImage = false, busy = false;
+let worker, pending, request = 0, imageRevision = 0, filename = "sample", hasImage = false, busy = false;
+mountWorkbench("image-filter", [{ key: "r", label: "Convert", button: "#process" }, { key: "s", label: "Save PNG", button: "#download" }]);
 
 function status(message, error = false) {
   element("status").textContent = message;
@@ -32,49 +35,54 @@ function loaded(name) {
   element("filename").textContent = name;
   element("dimensions").textContent = `${original.width} × ${original.height}`;
   resetOutput();
-  status("图片已准备好，点击“转为灰度”。");
+  status("Ready");
 }
 
-function sampleImage() {
-  original.width = 640; original.height = 400;
-  const context = originalContext;
-  const gradient = context.createLinearGradient(0, 0, 640, 400);
-  gradient.addColorStop(0, "#2768bb"); gradient.addColorStop(.5, "#56baae"); gradient.addColorStop(1, "#efb14b");
-  context.fillStyle = gradient; context.fillRect(0, 0, 640, 400);
-  context.fillStyle = "#e77d91"; context.beginPath(); context.arc(455, 130, 95, 0, Math.PI * 2); context.fill();
-  context.fillStyle = "#f5f8fb"; context.font = "bold 78px sans-serif"; context.fillText("wasmto", 48, 315);
-  loaded("示例图"); filename = "sample";
-  file.value = "";
-  controls(false);
-}
-
-file.addEventListener("change", async () => {
-  const selected = file.files[0];
-  if (!selected) return;
-  resetOutput(); controls(true);
+async function loadImage(source, name) {
+  resetOutput(); controls(true); status("Loading image");
+  const revision = ++imageRevision;
+  const isSample = source instanceof URL;
   let bitmap;
   try {
-    bitmap = await createImageBitmap(selected);
-    if (bitmap.width * bitmap.height > 16000000) throw new Error("图片超过 1600 万像素，请选择较小的图片。");
+    if (isSample) {
+      const response = await fetch(source);
+      if (!response.ok) throw new Error("Could not load sample");
+      source = await response.blob();
+    }
+    if (revision !== imageRevision) return;
+    bitmap = await createImageBitmap(source);
+    if (revision !== imageRevision) return;
+    if (bitmap.width * bitmap.height > 16000000) throw new Error("Image exceeds 16 million pixels. Choose a smaller image.");
     original.width = bitmap.width; original.height = bitmap.height;
     originalContext.drawImage(bitmap, 0, 0);
-    loaded(selected.name);
+    loaded(name);
   } catch (error) {
+    if (revision !== imageRevision) return;
     hasImage = false;
     originalContext.clearRect(0, 0, original.width, original.height);
     element("dimensions").textContent = "";
     element("filename").textContent = "";
-    status(error.message.includes("1600") ? error.message : "无法读取这张图片，请选择有效的图片文件。", true);
+    status(error.message.includes("16 million") ? error.message : isSample ? "Could not load sample. Try again." : "Could not read this image. Choose a supported image.", true);
   } finally {
-    bitmap?.close(); file.value = ""; controls(false);
+    bitmap?.close(); if (revision === imageRevision) { file.value = ""; controls(false); }
   }
+}
+
+function sampleImage() {
+  return loadImage(new URL(sampleUrl, import.meta.url), "lena.jpg");
+}
+
+file.addEventListener("change", () => {
+  const selected = file.files[0];
+  if (selected) loadImage(selected, selected.name);
 });
 
 function getWorker() {
   if (worker) return worker;
-  worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-  worker.addEventListener("message", ({ data }) => {
-    if (pending?.id !== data.id) return;
+  const owner = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+  worker = owner;
+  owner.addEventListener("message", ({ data }) => {
+    if (owner !== worker || pending?.id !== data.id) return;
     const current = pending; pending = undefined;
     if (data.error) {
       if (data.restart) { worker.terminate(); worker = undefined; }
@@ -82,8 +90,9 @@ function getWorker() {
     }
     else current.resolve(data);
   });
-  worker.addEventListener("error", () => {
-    pending?.reject(new Error("图片处理模块加载失败，请检查服务文件后重试。"));
+  owner.addEventListener("error", () => {
+    if (owner !== worker) return;
+    pending?.reject(new Error("Could not load image processing. Try again."));
     pending = undefined; worker.terminate(); worker = undefined;
   });
   return worker;
@@ -91,7 +100,7 @@ function getWorker() {
 
 process.addEventListener("click", async () => {
   if (busy || !hasImage) return;
-  resetOutput(); controls(true); status("正在转为灰度…");
+  resetOutput(); controls(true); status("Converting");
   try {
     const { width, height } = original;
     const pixels = originalContext.getImageData(0, 0, width, height);
@@ -105,9 +114,9 @@ process.addEventListener("click", async () => {
     output.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(response.buffer), width, height), 0, 0);
     output.hidden = false; element("placeholder").hidden = true;
     element("elapsed").textContent = `${response.elapsed.toFixed(1)} ms`;
-    status("灰度图片已完成，可以下载 PNG。");
+    status("Ready");
   } catch (error) {
-    status(`处理失败：${error.message}`, true);
+    status(`Conversion failed: ${error.message}`, true);
   } finally {
     controls(false);
   }
@@ -119,5 +128,11 @@ download.addEventListener("click", async () => {
   catch (error) { status(error.message, true); }
 });
 
+window.addEventListener("pagehide", () => {
+  ++imageRevision;
+  pending?.reject(new Error("Conversion interrupted. Convert again.")); pending = undefined;
+  worker?.terminate(); worker = undefined;
+  controls(false);
+});
 sample.addEventListener("click", sampleImage);
 sampleImage();

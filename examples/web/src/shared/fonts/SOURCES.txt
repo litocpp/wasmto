@@ -1,0 +1,22 @@
+Retrieved 2026-10-13 from Google Fonts. Font files are unmodified.
+Licenses: OFL-Barlow.txt and OFL-Michroma.txt.
+
+Barlow-Regular.ttf
+https://fonts.gstatic.com/s/barlow/v13/7cHpv4kjgoGqM7EPCw.ttf
+sha256: a35caa4687f434d66453c1fe423d7074cfa9fd7ab80c19b0780f3862887d2fc9
+
+Barlow-SemiBold.ttf
+https://fonts.gstatic.com/s/barlow/v13/7cHqv4kjgoGqM7E30-8c4A.ttf
+sha256: c15439e7a03af5714282ec1780ff7b0214ec6a7db96300b54928dbcd2569ca0c
+
+Michroma-Regular.ttf
+https://fonts.gstatic.com/s/michroma/v21/PN_zRfy9qWD8fEagAMg6.ttf
+sha256: 40d06b46547183d90838788094f0d4125f385ba2580f4f41b8bd39a6b9ea3d6f
+
+OFL-Barlow.txt
+https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/OFL.txt
+sha256: 186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f
+
+OFL-Michroma.txt
+https://raw.githubusercontent.com/google/fonts/main/ofl/michroma/OFL.txt
+sha256: 33c39ce59a45bfb0dae3280e98bdb46be59d6d68efc62d4dc5fae90a26d2f393
