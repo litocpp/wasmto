@@ -9,7 +9,10 @@ self.addEventListener("message", async ({ data }) => {
   try {
     api = await initialize();
     const start = performance.now();
-    const output = api.renderField(settings.algorithm, settings.seed, settings.dimensions,
+    const output = settings.kind ? api.renderVectorField(settings.kind, settings.algorithm, settings.seed,
+      settings.mode, settings.octaves, settings.lacunarity, settings.gain, settings.step,
+      settings.output, settings.range, settings.span, settings.offsetX, settings.offsetY, settings.z,
+      settings.size, settings.palette) : api.renderField(settings.algorithm, settings.seed, settings.dimensions,
       settings.mode, settings.octaves, settings.lacunarity, settings.gain,
       settings.metric, settings.field, settings.jitter, settings.span, settings.offsetX, settings.offsetY, settings.z,
       settings.size, settings.palette);

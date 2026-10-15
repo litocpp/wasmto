@@ -10,6 +10,8 @@ const placeholder = document.querySelector("#placeholder");
 const fields = Object.fromEntries([...form.elements].filter(field => field.name).map(field => [field.name, field]));
 const algorithms = ["Perlin", "Simplex", "Value", "Cellular"];
 const modes = ["", "fBm", "Ridged", "Billow"];
+const vectorFields = ["X", "Y", "Z", "Magnitude", "RGB"];
+const kinds = ["Scalar", "Vector", "Curl"];
 const cellFields = ["Cell value", "F1", "F2", "F2 - F1"];
 const presets = {
   clouds: {},
@@ -18,10 +20,12 @@ const presets = {
   value: { algorithm: 2, mode: 0, span: 8 },
   cells: { algorithm: 3, mode: 0, field: 0, span: 8, size: 256 },
   edges: { algorithm: 3, mode: 0, field: 3, span: 8, size: 256 },
+  vector: { kind: 1, dimensions: 3, algorithm: 0, mode: 0, size: 256, output: 4 },
+  curl: { kind: 2, dimensions: 3, algorithm: 1, mode: 0, size: 128, output: 4, range: 3 },
 };
 mountWorkbench("noise", [{ key: "r", label: "Render", button: "#render" }, { key: "s", label: "Save PNG", button: "#download" }]);
 let worker, pending, active, completed, timer, drag;
-let nextId = 0, revision = 0;
+let nextId = 0, revision = 0, lastKind = 0;
 
 function readSettings() {
   return Object.fromEntries(Object.entries(fields).filter(([name]) => name !== "preset")
@@ -36,6 +40,7 @@ function setField(name, value) {
 }
 
 function fieldName(settings) {
+  if (settings.kind) return `${kinds[settings.kind]} / ${vectorFields[settings.output]}`;
   return settings.algorithm === 3 ? cellFields[settings.field] : modes[settings.mode];
 }
 
@@ -99,6 +104,8 @@ function render() {
     pending = undefined;
     if (active) { worker.terminate(); worker = undefined; active = undefined; }
     fail(invalid?.name === "seed" ? "Seed must be an integer from 0 to 4294967295."
+      : invalid?.name === "step" ? "Step must be from 0.000001 to 1, in steps of 0.000001."
+      : invalid?.name === "range" ? "Display range must be from 0.01 to 100, in steps of 0.01."
       : "Offsets must be numbers from -10000 to 10000, in steps of 0.001.");
     return;
   }
@@ -111,6 +118,16 @@ function render() {
 }
 
 function updateControls() {
+  const kind = Number(fields.kind.value), vector = kind !== 0, curl = kind === 2;
+  if (vector && fields.algorithm.value === "3") setField("algorithm", 0);
+  if (vector && fields.dimensions.value === "2") setField("dimensions", 3);
+  if (curl && lastKind !== 2) setField("size", 128);
+  const maximum = curl ? 256 : vector ? 512 : 1024;
+  if (Number(fields.size.value) > maximum) setField("size", maximum);
+  if (!vector && fields.size.value === "128") setField("size", 256);
+  fields.algorithm.querySelector('[value="3"]').disabled = vector;
+  fields.dimensions.querySelector('[value="2"]').disabled = vector;
+  for (const option of fields.size.options) option.disabled = Number(option.value) > maximum || (!vector && option.value === "128");
   const cellular = fields.algorithm.value === "3";
   document.querySelector("#slice-control").hidden = fields.dimensions.value !== "3";
   document.querySelector("#fractal-panel").hidden = cellular;
@@ -118,6 +135,12 @@ function updateControls() {
   document.querySelector("#fractal-controls").disabled = cellular || fields.mode.value === "0";
   document.querySelector("#cellular-panel").hidden = !cellular;
   document.querySelector("#cellular-controls").disabled = !cellular;
+  document.querySelector("#vector-panel").hidden = !vector;
+  document.querySelector("#vector-controls").disabled = !vector;
+  document.querySelector("#curl-step").hidden = !curl;
+  fields.step.disabled = !curl;
+  fields.palette.disabled = vector && fields.output.value === "4";
+  lastKind = kind;
   document.querySelector("#view-position").textContent = `X ${Number(fields.offsetX.value).toFixed(3)} / Y ${Number(fields.offsetY.value).toFixed(3)}`;
 }
 
@@ -200,7 +223,7 @@ canvas.addEventListener("keydown", event => {
 download.addEventListener("click", async () => {
   if (!completed) return;
   const settings = completed;
-  const suffix = fieldName(settings).toLowerCase().replaceAll(" ", "");
+  const suffix = fieldName(settings).toLowerCase().replace(/[^a-z0-9-]+/g, "-");
   try { await downloadPng(canvas, `linoise-${algorithms[settings.algorithm].toLowerCase()}${suffix ? `-${suffix}` : ""}-${settings.seed}.png`); }
   catch (error) { status.textContent = error.message; }
 });

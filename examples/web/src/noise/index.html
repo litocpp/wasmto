@@ -21,7 +21,8 @@
       <h2>Parameters</h2>
       <div class="parameter-scroll">
         <div class="control-group">
-          <div class="field"><label for="preset">Preset</label><ui-select><select id="preset" name="preset"><option value="custom">Custom</option><option value="clouds" selected>Clouds</option><option value="ridges">Ridges</option><option value="billows">Billows</option><option value="value">Value</option><option value="cells">Cells</option><option value="edges">Cell edges</option></select></ui-select></div>
+          <div class="field"><label for="preset">Preset</label><ui-select><select id="preset" name="preset"><option value="custom">Custom</option><option value="clouds" selected>Clouds</option><option value="ridges">Ridges</option><option value="billows">Billows</option><option value="value">Value</option><option value="cells">Cells</option><option value="edges">Cell edges</option><option value="vector">Vector field</option><option value="curl">Curl field</option></select></ui-select></div>
+          <div class="field"><label for="kind">Field type</label><ui-select><select id="kind" name="kind"><option value="0">Scalar</option><option value="1">Vector</option><option value="2">Curl</option></select></ui-select></div>
           <div class="field"><label for="algorithm">Algorithm</label><ui-select><select id="algorithm" name="algorithm"><option value="0">Perlin</option><option value="1" selected>Simplex</option><option value="2">Value</option><option value="3">Cellular</option></select></ui-select></div>
           <div class="field"><label id="dimensions-label" for="dimensions">Sampling</label><ui-choice><select id="dimensions" name="dimensions"><option value="2" selected>2D</option><option value="3">3D slice</option></select></ui-choice></div>
           <div class="field" id="slice-control" hidden><label for="z">Z slice</label><ui-range precision="2"><input id="z" name="z" type="range" min="-16" max="16" step="0.01" value="0.5"></ui-range></div>
@@ -48,6 +49,14 @@
             <p class="field-note">F1/F2 are distances in noise units; brightness is normalized for this preview.</p>
           </fieldset>
         </details>
+        <details class="parameter-group" id="vector-panel" open hidden>
+          <summary>Vector field</summary>
+          <fieldset class="fieldset-fields parameter-fields" id="vector-controls" disabled><legend class="visually-hidden">Vector display</legend>
+            <div class="field"><label for="output">Output</label><ui-select><select id="output" name="output"><option value="0">X</option><option value="1">Y</option><option value="2">Z</option><option value="3">Magnitude</option><option value="4" selected>RGB</option></select></ui-select></div>
+            <div class="field"><label for="range">Display range</label><ui-number><input id="range" name="range" type="number" min="0.01" max="100" step="0.01" value="1" required></ui-number></div>
+            <div class="field" id="curl-step" hidden><label for="step">Step</label><ui-number><input id="step" name="step" type="number" min="0.000001" max="1" step="0.000001" value="0.001" required disabled></ui-number></div>
+          </fieldset>
+        </details>
         <details class="parameter-group" id="view-panel">
           <summary>View<output id="view-position">X 0.000 / Y 0.000</output></summary>
           <div class="parameter-fields">
@@ -58,7 +67,7 @@
         </details>
         <div class="control-group">
           <div class="field"><label for="palette">Palette</label><ui-select><select id="palette" name="palette"><option value="0">Grayscale</option><option value="1">Ink</option><option value="2">Terrain</option></select></ui-select></div>
-          <div class="field"><label for="size">Resolution</label><ui-select><select id="size" name="size"><option value="256">256 × 256</option><option value="512" selected>512 × 512</option><option value="1024">1024 × 1024</option></select></ui-select></div>
+          <div class="field"><label for="size">Resolution</label><ui-select><select id="size" name="size"><option value="128" disabled>128 × 128</option><option value="256">256 × 256</option><option value="512" selected>512 × 512</option><option value="1024">1024 × 1024</option></select></ui-select></div>
         </div>
       </div>
       <div class="actions"><button class="button button--primary" id="render" type="submit">Render</button><button class="button" id="download" type="button" disabled>Save PNG</button></div>
