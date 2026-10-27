@@ -93,16 +93,66 @@ auto has_word(std::string_view source, std::string_view word) noexcept -> bool {
     return false;
 }
 
+auto abi_spelling(std::string_view value) -> std::string {
+    std::string result;
+    for (std::size_t i = 0; i < value.size();) {
+        if (std::isspace(static_cast<unsigned char>(value[i]))) {
+            ++i;
+            continue;
+        }
+        if (! std::isalnum(static_cast<unsigned char>(value[i])) && value[i] != '_' &&
+            value[i] != ':') {
+            result += value[i++];
+            continue;
+        }
+        const auto start = i++;
+        while (i < value.size() && (std::isalnum(static_cast<unsigned char>(value[i])) ||
+                                    value[i] == '_' || value[i] == ':'))
+            ++i;
+        auto token = value.substr(start, i - start);
+        for (auto name : { "u32",
+                           "i32",
+                           "f32",
+                           "f64",
+                           "byte",
+                           "u8",
+                           "uint32_t",
+                           "int32_t",
+                           "empty",
+                           "String",
+                           "str",
+                           "ref",
+                           "mut_ref",
+                           "slice",
+                           "Vec",
+                           "Option",
+                           "Result" }) {
+            if (token == std::string("rstd::") + name ||
+                token == std::string("rstd::prelude::") + name) {
+                token = name;
+                break;
+            }
+        }
+        for (auto name : { "JsValue", "JsError", "Promise", "BorrowedBytes" })
+            if (token == std::string("wasmto::") + name) {
+                token = name;
+                break;
+            }
+        if (token == "alloc::vec::Vec" || token == "rstd_alloc::vec::Vec" ||
+            token == "rstd::vec::Vec")
+            token = "Vec";
+        if (token == "alloc::string::String" || token == "rstd_alloc::string::String" ||
+            token == "rstd::string::String")
+            token = "String";
+        if (token == "rstd::option::Option") token = "Option";
+        if (token == "rstd::result::Result") token = "Result";
+        result += token;
+    }
+    return result;
+}
+
 auto classify_type(std::string value) -> std::optional<metadata::AbiType> {
-    auto compact = std::string {};
-    for (auto byte : value) {
-        if (! std::isspace(static_cast<unsigned char>(byte))) compact += byte;
-    }
-    for (auto scope : { std::string_view("rstd::"), std::string_view("wasmto::") }) {
-        for (auto position = compact.find(scope); position != std::string::npos;
-             position      = compact.find(scope))
-            compact.erase(position, scope.size());
-    }
+    auto compact = abi_spelling(value);
     if (compact.starts_with("const")) compact.erase(0, 5);
     while (compact.ends_with('&')) compact.pop_back();
     if (compact == "BorrowedBytes") return metadata::AbiType::BorrowedBytes;
@@ -159,107 +209,54 @@ auto wrapped_argument(std::string_view value, std::string_view wrapper)
     return std::nullopt;
 }
 
-struct Declaration {
+struct BindingSignature {
     struct Parameter {
         std::string       type;
         std::string       name;
         metadata::AbiType abi { metadata::AbiType::Void };
     };
-
-    std::string            source;
-    std::string            name;
-    std::string            result_type;
-    std::string            result_value_type;
-    metadata::AbiType      result { metadata::AbiType::Void };
-    bool                   result_optional {};
-    bool                   result_fallible {};
-    std::vector<Parameter> parameters;
+    std::shared_ptr<const pmacro::Declaration> snapshot;
+    std::string                                name;
+    std::string                                result_type;
+    std::string                                result_value_type;
+    metadata::AbiType                          result { metadata::AbiType::Void };
+    bool                                       result_optional {};
+    bool                                       result_fallible {};
+    std::vector<Parameter>                     parameters;
 };
 
-auto parse_parameter(std::string source, std::size_t index)
-    -> std::optional<Declaration::Parameter> {
-    while (! source.empty() && std::isspace(static_cast<unsigned char>(source.back())))
-        source.pop_back();
-    auto end = source.size();
-    while (end != 0 &&
-           (std::isalnum(static_cast<unsigned char>(source[end - 1])) || source[end - 1] == '_'))
-        --end;
-    auto name = source.substr(end);
-    if (name.empty()) name = "arg" + std::to_string(index);
-    auto type = source.substr(0, end);
-    while (! type.empty() && std::isspace(static_cast<unsigned char>(type.back()))) type.pop_back();
-    if (wrapped_argument(type, "Option") || wrapped_argument(type, "Result")) return std::nullopt;
-    auto abi = classify_type(type);
-    if (! abi || *abi == metadata::AbiType::Void) return std::nullopt;
-    return Declaration::Parameter {
-        .type = std::move(type),
-        .name = std::move(name),
-        .abi  = *abi,
+auto read_signature(pmacro::Context& context, pmacro::Span fallback)
+    -> std::optional<BindingSignature> {
+    auto fail = [&](const pmacro::SourceInfo& source,
+                    std::string               message) -> std::optional<BindingSignature> {
+        context.diagnostic(
+            pmacro::DiagnosticLevel::Error, source.diagnostic.value_or(fallback), message);
+        return std::nullopt;
     };
-}
-
-auto parse_declaration(pmacro::TokenStream item) -> std::optional<Declaration> {
-    auto tokens = std::vector<pmacro::TokenTree> {};
-    for (auto token : item) tokens.push_back(token);
-    auto parameter_group = std::optional<std::size_t> {};
-    for (auto index = std::size_t {}; index < tokens.size(); ++index) {
-        if (tokens[index].kind() == pmacro::TokenKind::Group &&
-            tokens[index].delimiter() == pmacro::Delimiter::Parenthesis) {
-            parameter_group = index;
-            break;
-        }
-    }
-    if (! parameter_group || *parameter_group == 0) return std::nullopt;
-    auto name_index = *parameter_group;
-    while (name_index != 0) {
-        --name_index;
-        if (tokens[name_index].kind() == pmacro::TokenKind::Ident) break;
-    }
-    if (tokens[name_index].kind() != pmacro::TokenKind::Ident) return std::nullopt;
-
-    auto result_text = std::string {};
-    auto arrow       = std::optional<std::size_t> {};
-    for (auto index = *parameter_group + 1; index < tokens.size(); ++index) {
-        if (tokens[index].spelling() == "->") {
-            arrow = index;
-            break;
-        }
-        if (tokens[index].spelling() == "-" && index + 1 < tokens.size() &&
-            tokens[index + 1].spelling() == ">") {
-            arrow = index + 1;
-            break;
-        }
-    }
-    if (arrow) {
-        for (auto index = *arrow + 1; index < tokens.size(); ++index) {
-            if (tokens[index].kind() == pmacro::TokenKind::Group &&
-                tokens[index].delimiter() == pmacro::Delimiter::Brace)
-                break;
-            auto spelling = tokens[index].spelling();
-            if (spelling == ";" || spelling == "noexcept") break;
-            result_text.append(spelling);
-        }
-    } else {
-        for (auto index = std::size_t {}; index < name_index; ++index) {
-            auto spelling = tokens[index].spelling();
-            if (spelling == "extern" || spelling == "\"C\"" || spelling == "static" ||
-                spelling == "inline" || spelling == "constexpr")
-                continue;
-            result_text.append(spelling);
-        }
-    }
+    auto snapshot = context.declaration();
+    if (! snapshot) return fail({}, "wasmto requires an available free-function signature");
+    const auto* function = std::get_if<pmacro::FunctionInfo>(&(*snapshot)->data);
+    if (! function || ! (*snapshot)->name)
+        return fail((*snapshot)->source, "wasmto requires a named free function");
+    if (function->dependent || function->template_ || function->variadic || function->consteval_ ||
+        ! function->default_calling_convention ||
+        (function->exception.state != pmacro::ExceptionState::NonThrowing &&
+         function->exception.state != pmacro::ExceptionState::PotentiallyThrowing))
+        return fail((*snapshot)->source, "wasmto does not support this function signature");
+    if (! function->return_type.type_id)
+        return fail(function->return_type.source,
+                    "wasmto requires a representable explicit return type");
+    auto result_text       = function->return_type.type_id->text;
     auto result_value_type = result_text;
-    auto result_optional   = false;
-    auto result_fallible   = false;
+    bool result_optional = false, result_fallible = false;
     if (auto inner = wrapped_argument(result_text, "Option")) {
         result_value_type = std::move(*inner);
         result_optional   = true;
     } else if (auto inner = wrapped_argument(result_text, "Result")) {
-        auto compact = compact_type(result_text);
+        auto compact = abi_spelling(result_text);
         if (compact.find(",JsError>") == std::string::npos &&
-            compact.find(",wasmto::JsError>") == std::string::npos) {
-            return std::nullopt;
-        }
+            compact.find(",wasmto::JsError>") == std::string::npos)
+            return fail(function->return_type.source, "wasmto Result requires JsError");
         result_value_type = std::move(*inner);
         result_fallible   = true;
         if (auto optional = wrapped_argument(result_value_type, "Option")) {
@@ -268,48 +265,25 @@ auto parse_declaration(pmacro::TokenStream item) -> std::optional<Declaration> {
         }
     }
     auto result = classify_type(result_value_type);
-    if (! result) return std::nullopt;
+    if (! result)
+        return fail(function->return_type.source, "unsupported wasmto return type: " + result_text);
     if (result_optional && *result == metadata::AbiType::String)
         *result = metadata::AbiType::NullableString;
-
-    auto parameters    = std::vector<Declaration::Parameter> {};
-    auto segment       = std::string {};
-    auto previous_word = false;
-    auto joint         = false;
-    for (auto token : tokens[*parameter_group].children()) {
-        if (token.kind() == pmacro::TokenKind::Punct && token.spelling() == ",") {
-            auto parameter = parse_parameter(std::move(segment), parameters.size());
-            if (! parameter) return std::nullopt;
-            parameters.push_back(std::move(*parameter));
-            segment.clear();
-            previous_word = false;
-            joint         = false;
-            continue;
-        }
-        const auto word =
-            token.kind() == pmacro::TokenKind::Ident || token.kind() == pmacro::TokenKind::Literal;
-        if (! segment.empty() && ! joint && previous_word && word) segment += ' ';
-        if (token.kind() == pmacro::TokenKind::Group) {
-            auto open  = delimiter_open(token.delimiter());
-            auto close = delimiter_close(token.delimiter());
-            if (open != '\0') segment += open;
-            render_stream(token.children(), segment);
-            if (close != '\0') segment += close;
-        } else {
-            segment.append(token.spelling());
-        }
-        previous_word = word;
-        joint =
-            token.kind() == pmacro::TokenKind::Punct && token.spacing() == pmacro::Spacing::Joint;
+    std::vector<BindingSignature::Parameter> parameters;
+    for (const auto& parameter : function->parameters) {
+        if (! parameter.type.type_id || parameter.parameter_pack)
+            return fail(parameter.source, "wasmto requires a representable parameter type");
+        const auto& type = parameter.type.type_id->text;
+        auto        abi  = classify_type(type);
+        if (! abi || *abi == metadata::AbiType::Void || wrapped_argument(type, "Option") ||
+            wrapped_argument(type, "Result"))
+            return fail(parameter.source, "unsupported wasmto parameter type: " + type);
+        parameters.push_back(
+            { type, "__wasmto_argument_" + std::to_string(parameters.size()), *abi });
     }
-    if (! segment.empty() && segment != "void") {
-        auto parameter = parse_parameter(std::move(segment), parameters.size());
-        if (! parameter) return std::nullopt;
-        parameters.push_back(std::move(*parameter));
-    }
-    return Declaration {
-        .source            = rendered(item),
-        .name              = std::string(tokens[name_index].spelling()),
+    return BindingSignature {
+        .snapshot          = *snapshot,
+        .name              = *(*snapshot)->name,
         .result_type       = std::move(result_text),
         .result_value_type = std::move(result_value_type),
         .result            = *result,
@@ -337,13 +311,46 @@ auto bare_type(std::string value) -> std::string {
 }
 
 auto rstd_number(std::string_view value_type) -> bool {
-    const auto type = compact_type(bare_type(std::string(value_type)));
+    const auto type = abi_spelling(bare_type(std::string(value_type)));
     for (auto name : { "u32", "i32", "f32", "f64" }) {
         if (type == name || type == std::string("rstd::") + name ||
             type == std::string("rstd::prelude::") + name)
             return true;
     }
     return false;
+}
+
+auto expected_value_type(metadata::AbiType abi, const std::string& type) -> std::string {
+    switch (abi) {
+    case metadata::AbiType::Void: return abi_spelling(type) == "void" ? "void" : "rstd::empty";
+    case metadata::AbiType::Bool: return "bool";
+    case metadata::AbiType::I32: return rstd_number(type) ? "rstd::i32" : "int";
+    case metadata::AbiType::U32: return rstd_number(type) ? "rstd::u32" : "unsigned int";
+    case metadata::AbiType::F32: return rstd_number(type) ? "rstd::f32" : "float";
+    case metadata::AbiType::F64: return rstd_number(type) ? "rstd::f64" : "double";
+    case metadata::AbiType::JsValue: return "wasmto::JsValue";
+    case metadata::AbiType::String:
+    case metadata::AbiType::NullableString:
+        return type.find("String") != std::string::npos ? "rstd::prelude::String"
+                                                        : "rstd::ref<rstd::str>";
+    case metadata::AbiType::Bytes:
+        return type.find("Vec<") != std::string::npos ? "rstd::prelude::Vec<rstd::byte>"
+                                                      : "rstd::slice<rstd::byte>";
+    case metadata::AbiType::Promise:
+        return "wasmto::Promise<" + wrapped_argument(type, "Promise").value_or("void") + ">";
+    case metadata::AbiType::BorrowedBytes: return "wasmto::BorrowedBytes";
+    case metadata::AbiType::F32Slice: return "rstd::slice<rstd::f32>";
+    case metadata::AbiType::U32Slice: return "rstd::slice<rstd::u32>";
+    case metadata::AbiType::MutableBytes: return "rstd::mut_ref<rstd::byte[]>";
+    }
+    return "void";
+}
+
+auto type_assertion(const std::string& type, const std::string& expected, bool parameter = false)
+    -> std::string {
+    return "static_assert(__is_same(" +
+           std::string(parameter ? "__remove_cvref(" : "__remove_cv(") + type + ")," + expected +
+           "),\"wasmto ABI type mismatch\");\n";
 }
 
 auto raw_value_type(metadata::AbiType abi, std::string_view value_type) -> std::string {
@@ -353,24 +360,23 @@ auto raw_value_type(metadata::AbiType abi, std::string_view value_type) -> std::
         return "rstd::uint64_t";
     if (abi == metadata::AbiType::JsValue || abi == metadata::AbiType::Promise)
         return "rstd::uint32_t";
-    if (rstd_number(value_type)) {
-        switch (abi) {
-        case metadata::AbiType::I32: return "rstd::int32_t";
-        case metadata::AbiType::U32: return "rstd::uint32_t";
-        case metadata::AbiType::F32: return "float";
-        case metadata::AbiType::F64: return "double";
-        default: break;
-        }
+    switch (abi) {
+    case metadata::AbiType::I32: return "int";
+    case metadata::AbiType::U32: return "unsigned int";
+    case metadata::AbiType::F32: return "float";
+    case metadata::AbiType::F64: return "double";
+    case metadata::AbiType::Bool: return "bool";
+    default: break;
     }
     return std::string(value_type);
 }
 
-auto raw_result_type(const Declaration& declaration) -> std::string {
+auto raw_result_type(const BindingSignature& declaration) -> std::string {
     if (declaration.result_fallible) return "rstd::uint32_t";
     return raw_value_type(declaration.result, declaration.result_value_type);
 }
 
-void append_raw_parameters(std::string& output, const Declaration& declaration) {
+void append_raw_parameters(std::string& output, const BindingSignature& declaration) {
     auto first = true;
     for (auto index = std::size_t {}; index < declaration.parameters.size(); ++index) {
         const auto& parameter        = declaration.parameters[index];
@@ -400,7 +406,8 @@ void append_raw_parameters(std::string& output, const Declaration& declaration) 
     }
 }
 
-auto import_argument(const Declaration::Parameter& parameter, std::size_t index) -> std::string {
+auto import_argument(const BindingSignature::Parameter& parameter, std::size_t index)
+    -> std::string {
     if (parameter.abi == metadata::AbiType::String) {
         auto view = parameter.type.find("String") != std::string::npos
                         ? parameter.name + ".as_str()"
@@ -423,13 +430,14 @@ auto import_argument(const Declaration::Parameter& parameter, std::size_t index)
     return parameter.name;
 }
 
-auto export_argument(const Declaration::Parameter& parameter, std::size_t index) -> std::string {
+auto export_argument(const BindingSignature::Parameter& parameter, std::size_t index)
+    -> std::string {
     auto position = std::to_string(index);
     if (parameter.abi == metadata::AbiType::String) {
         auto borrowed = "wasmto::abi::require_utf8(rstd::u32(__arg" + position +
                         "_ptr),rstd::u32(__arg" + position + "_len))";
         return parameter.type.find("String") != std::string::npos
-                   ? "rstd::String::make(" + borrowed + ")"
+                   ? "rstd::prelude::String::make(" + borrowed + ")"
                    : borrowed;
     }
     if (metadata::buffer_argument(parameter.abi)) {
@@ -448,10 +456,10 @@ auto export_argument(const Declaration::Parameter& parameter, std::size_t index)
     return "__arg" + position;
 }
 
-auto raw_call(std::string_view   name,
-              const Declaration& declaration,
-              bool               importing,
-              std::string_view   result_pointer = {}) -> std::string {
+auto raw_call(std::string_view        name,
+              const BindingSignature& declaration,
+              bool                    importing,
+              std::string_view        result_pointer = {}) -> std::string {
     auto call = std::string(name) + '(';
     for (auto index = std::size_t {}; index < declaration.parameters.size(); ++index) {
         if (index != 0) call += ',';
@@ -466,7 +474,7 @@ auto raw_call(std::string_view   name,
     return call;
 }
 
-auto lifted_result(const Declaration& declaration, std::string_view value) -> std::string {
+auto lifted_result(const BindingSignature& declaration, std::string_view value) -> std::string {
     if ((declaration.result == metadata::AbiType::String ||
          declaration.result == metadata::AbiType::NullableString))
         return "wasmto::abi::take_utf8(" + std::string(value) + ")";
@@ -481,7 +489,7 @@ auto lifted_result(const Declaration& declaration, std::string_view value) -> st
     return std::string(value);
 }
 
-auto import_body(const Declaration& declaration, std::string_view raw_name) -> std::string {
+auto import_body(const BindingSignature& declaration, std::string_view raw_name) -> std::string {
     if (declaration.result_fallible) {
         if (declaration.result == metadata::AbiType::Void) {
             auto pointer = "static_cast<rstd::uint32_t>(reinterpret_cast<rstd::uintptr_t>(rstd::"
@@ -525,7 +533,7 @@ auto import_body(const Declaration& declaration, std::string_view raw_name) -> s
     return "{return " + lifted_result(declaration, call) + ";}";
 }
 
-auto export_body(const Declaration& declaration) -> std::string {
+auto export_body(const BindingSignature& declaration) -> std::string {
     auto call = raw_call(declaration.name, declaration, false);
     if (declaration.result == metadata::AbiType::Void) return "{" + call + ";}";
     if (declaration.result_optional) {
@@ -569,16 +577,12 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context& context) noexcept
         return emit_error(
             context, input.item_span, "wasmto bindgen requires wasm32-unknown-unknown");
     }
-    auto declaration = parse_declaration(input.item);
-    if (! declaration) {
-        return emit_error(context,
-                          input.item_span,
-                          "wasmto bindgen requires a non-overloaded free function "
-                          "with supported ABI types");
-    }
-    auto arguments   = rendered(input.arguments);
-    auto is_import   = has_word(arguments, "import");
-    auto export_name = quoted_call(arguments, "export_name");
+    auto declaration = read_signature(context, input.item_span);
+    if (! declaration) return std::unexpected(pmacro::Error::Failure);
+    const auto& function    = std::get<pmacro::FunctionInfo>(declaration->snapshot->data);
+    auto        arguments   = rendered(input.arguments);
+    auto        is_import   = has_word(arguments, "import");
+    auto        export_name = quoted_call(arguments, "export_name");
     if (! is_import && ! export_name) {
         return emit_error(context,
                           input.attribute_span,
@@ -589,6 +593,11 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context& context) noexcept
                           input.attribute_span,
                           "wasmto bindgen import and export_name are mutually exclusive");
     }
+    if ((is_import && function.form != pmacro::FunctionForm::Declaration) ||
+        (! is_import && function.form != pmacro::FunctionForm::Definition))
+        return emit_error(context,
+                          input.item_span,
+                          "wasmto import requires a declaration and export requires a definition");
     if (declaration->result_fallible && ! is_import) {
         return emit_error(context,
                           input.item_span,
@@ -646,21 +655,53 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context& context) noexcept
         return emit_error(context, input.attribute_span, encoded.error().message);
     }
 
-    auto source   = std::string {};
+    auto source = std::string {};
+    auto output = context.stream();
+    if (! output) return std::unexpected(pmacro::Error::Failure);
+    const auto prefix = "__wasmto_type_" + declaration->name;
+    auto       alias  = [&](std::string name, const pmacro::TypeInfo& type) {
+        auto start  = context.parse("using " + name + " = ");
+        auto tokens = context.tokens(*type.type_id);
+        auto end    = context.parse(";");
+        return start && tokens && end && output->append(*start) && output->append(*tokens) &&
+               output->append(*end);
+    };
+    if (! alias(prefix + "_result", function.return_type))
+        return std::unexpected(pmacro::Error::Failure);
+    for (std::size_t i = 0; i < function.parameters.size(); ++i)
+        if (! alias(prefix + "_arg" + std::to_string(i), function.parameters[i].type))
+            return std::unexpected(pmacro::Error::Failure);
+    auto expected_result = expected_value_type(declaration->result, declaration->result_value_type);
+    if (declaration->result_optional) expected_result = "rstd::Option<" + expected_result + ">";
+    if (declaration->result_fallible)
+        expected_result = "rstd::Result<" + expected_result + ",wasmto::JsError>";
+    source += type_assertion(prefix + "_result", expected_result);
+    for (std::size_t i = 0; i < declaration->parameters.size(); ++i)
+        source += type_assertion(
+            prefix + "_arg" + std::to_string(i),
+            expected_value_type(declaration->parameters[i].abi, declaration->parameters[i].type),
+            true);
     auto raw_name = std::string("__wasmto_raw_") + declaration->name;
     if (is_import) {
         source += "extern \"C\" [[clang::import_module(\"" + *module + "\"),clang::import_name(\"" +
                   symbol + "\")]] auto " + raw_name + '(';
         append_raw_parameters(source, *declaration);
         source += ")noexcept->" + raw_result_type(*declaration) + ";\n";
-        auto wrapper = declaration->source;
-        while (! wrapper.empty() && std::isspace(static_cast<unsigned char>(wrapper.back())))
-            wrapper.pop_back();
-        if (! wrapper.empty() && wrapper.back() == ';') wrapper.pop_back();
-        source += "[[gnu::used]]" + wrapper;
+        if (function.language_linkage == pmacro::LanguageLinkage::C) source += "extern \"C\" ";
+        source += "[[gnu::used]] ";
+        if (function.static_) source += "static ";
+        if (function.inline_) source += "inline ";
+        if (function.constexpr_) source += "constexpr ";
+        source += "auto " + declaration->name + '(';
+        for (std::size_t i = 0; i < declaration->parameters.size(); ++i) {
+            if (i) source += ',';
+            source += prefix + "_arg" + std::to_string(i) + ' ' + declaration->parameters[i].name;
+        }
+        source += ')';
+        if (function.exception.state == pmacro::ExceptionState::NonThrowing) source += "noexcept";
+        source += "->" + prefix + "_result";
         source += import_body(*declaration, raw_name);
     } else {
-        source += declaration->source;
         source += "\nextern \"C\" [[clang::export_name(\"" + *export_name + "\")]] auto " +
                   raw_name + '(';
         append_raw_parameters(source, *declaration);
@@ -671,5 +712,9 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context& context) noexcept
               std::string(metadata::BINDING_SECTION_NAME) + ",\"\",@\n";
     source += metadata::assembly_bytes(*encoded);
     source += ".text\n)wasmto\");\n";
-    return context.parse(source);
+    auto generated = context.parse(source);
+    if (! generated || ! output->append(*generated) ||
+        ! context.emit(pmacro::OutputLocation::AfterItem, *output))
+        return std::unexpected(pmacro::Error::Failure);
+    return input.item;
 }
