@@ -66,7 +66,7 @@ void set_property(rstd::uint32_t handle,
 WASMTO_VALUE_IMPORT("__wasmto_runtime_as_bool")
 auto as_bool(rstd::uint32_t handle) -> rstd::uint32_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_as_string")
-auto as_string(rstd::uint32_t handle) -> rstd::uint64_t;
+auto as_string(rstd::uint32_t handle, rstd::uint32_t max_bytes) -> rstd::uint64_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_try_keys")
 auto try_keys(rstd::uint32_t handle) -> rstd::uint64_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_try_length")
@@ -135,7 +135,7 @@ public:
         auto value = abi::as_bool(raw().to_primitive());
         return value == 0 ? Option<bool> {} : Some(value == 2);
     }
-    auto                  as_string() const -> Option<String>;
+    auto                  as_string(usize max_bytes = usize(usize::MAX)) const -> Option<String>;
     static constexpr auto undefined() noexcept -> JsValue { return JsValue(u32 {}); }
     static constexpr auto null() noexcept -> JsValue { return JsValue(u32(1)); }
     static constexpr auto boolean(bool value) noexcept -> JsValue {
@@ -209,6 +209,23 @@ public:
 
 private:
     JsValue value_;
+};
+
+class JsString {
+    JsValue value_;
+    explicit JsString(JsValue value): value_(rstd::move(value)) {}
+
+public:
+    static auto from_value(JsValue value) -> Result<JsString, JsError> {
+        if (abi::value_kind(value.raw().to_primitive()) != 2)
+            return Err(JsError(JsValue::error("Expected a JS string"_str)));
+        return Ok(JsString(rstd::move(value)));
+    }
+    auto value() const -> const JsValue& { return value_; }
+    // Check the UTF-8 budget before encoding or allocating in Wasm.
+    auto to_string(usize max_bytes = usize(usize::MAX)) const -> Option<String> {
+        return value_.as_string(max_bytes);
+    }
 };
 
 // The low word owns a success handle; the high word stores an owned error handle plus one.
@@ -404,9 +421,10 @@ inline void JsValue::set_property(ref<str> name, const JsValue& value) const {
     abi::set_property(
         raw().to_primitive(), pointer, name.len().to_primitive(), value.raw().to_primitive());
 }
-inline auto JsValue::as_string() const -> Option<String> {
+inline auto JsValue::as_string(usize max_bytes) const -> Option<String> {
     if (abi::value_kind(raw().to_primitive()) != 2) return None();
-    auto value = abi::as_string(raw().to_primitive());
+    auto value = abi::as_string(raw().to_primitive(), max_bytes.to_primitive());
+    if (value == rstd::uint64_t(-1)) return None();
     return Some(abi::take_utf8(value));
 }
 
@@ -498,6 +516,15 @@ struct ValueCodec<JsValue> {
         return Ok(JsValue(value));
     }
     static auto decode(JsValue value) -> Result<JsValue, JsError> { return Ok(rstd::move(value)); }
+};
+template<>
+struct ValueCodec<JsString> {
+    static auto encode(const JsString& value) -> Result<JsValue, JsError> {
+        return Ok(JsValue(value.value()));
+    }
+    static auto decode(JsValue value) -> Result<JsString, JsError> {
+        return JsString::from_value(rstd::move(value));
+    }
 };
 template<>
 struct ValueCodec<String> {

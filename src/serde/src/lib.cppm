@@ -479,6 +479,31 @@ inline auto js_error(Error error) -> JsError {
 }
 } // namespace wasmto::serde
 
+export namespace rstd
+{
+template<>
+struct Impl<serde::Describe, wasmto::JsString> : Impl<serde::Describe, String> {};
+template<>
+struct Impl<serde::Deserialize, wasmto::JsString> {
+    template<typename D>
+    static auto deserialize(D& input) -> Result<wasmto::JsString, typename D::error_type> {
+        static_assert(__is_same(D, wasmto::serde::JsDeserializer),
+                      "JsString requires a JavaScript deserializer");
+        return input.template scalar<wasmto::JsString>();
+    }
+};
+template<>
+struct Impl<serde::Serialize, wasmto::JsString> {
+    template<typename S>
+    static auto serialize(S& sink, const wasmto::JsString& value) -> typename S::result_type {
+        if constexpr (__is_same(S, wasmto::serde::JsSerializer))
+            return Ok(wasmto::JsValue(value.value()));
+        else
+            return serde::serialize(sink, value.to_string().unwrap());
+    }
+};
+} // namespace rstd
+
 export namespace wasmto::serde
 {
 inline auto error_status(JsError error) -> rstd::uint64_t {
