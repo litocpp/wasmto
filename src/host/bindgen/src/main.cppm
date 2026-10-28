@@ -292,7 +292,9 @@ auto generated_javascript(const metadata::BindingGraph& model)
     std::set<std::string>                                              exports;
     std::map<std::vector<std::string>, const metadata::BindingRecord*> paths;
     for (const auto& record : records) {
-        if (record.kind == metadata::RecordKind::Export && ! (record.flags & metadata::Object)) {
+        if (record.kind == metadata::RecordKind::Export &&
+            (! (record.flags & metadata::Object) ||
+             record.operation == metadata::ObjectOperation::Function)) {
             if (reserved.contains(record.js_name))
                 return std::unexpected("JS export conflicts with generated symbol: " +
                                        record.js_name);
@@ -642,7 +644,7 @@ auto generated_javascript(const metadata::BindingGraph& model)
         output += "  };\n";
     }
     output += "  return imports;\n}\nexport async function init(input, bindings = {}) {\n";
-    if (! model.classes.empty())
+    if (model.uses_objects())
         output += "  if (objectLive || objectPending || objectActive) throw new Error('Cannot "
                   "replace a Wasm instance while objects are live or initializing');\n"
                   "  objectPending = true; try {\n";
@@ -653,7 +655,7 @@ auto generated_javascript(const metadata::BindingGraph& model)
               "  wasm = result.instance ? result.instance.exports : result.exports;\n"
               "  if (wasm.__wasm_call_ctors) wasm.__wasm_call_ctors();\n"
               "  return wasm;\n";
-    if (! model.classes.empty()) output += "  } finally { objectPending = false; }\n";
+    if (model.uses_objects()) output += "  } finally { objectPending = false; }\n";
     output += "}\n";
     output += bindgen::generated_objects(model);
     for (const auto& record : records) {
@@ -865,7 +867,8 @@ auto generated_typescript(const metadata::BindingGraph& model)
         auto shape =
             std::ranges::find(graph.functions, record.identity, &metadata::FunctionType::identity);
         bool imported = record.kind == metadata::RecordKind::Import;
-        if ((record.flags & metadata::Object) ||
+        if (((record.flags & metadata::Object) &&
+             record.operation != metadata::ObjectOperation::Function) ||
             (record.kind != metadata::RecordKind::Export && ! imported))
             continue;
         if (imported && (record.flags & metadata::Method)) continue;
@@ -893,7 +896,7 @@ auto generated_typescript(const metadata::BindingGraph& model)
             owner->children[record.js_name].required |= required;
         } else {
             functions += "export declare function " + record.js_name + signature + ";\n";
-            if (record.flags & metadata::Serde)
+            if ((record.flags & metadata::Serde) && ! (record.flags & metadata::Object))
                 codecs +=
                     js_quote(record.js_name) +
                     ": { result(value: unknown, limits?: CodecLimits): ReturnType<typeof " +

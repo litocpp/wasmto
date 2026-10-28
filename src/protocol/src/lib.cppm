@@ -2,7 +2,7 @@ export module wasmto.protocol;
 
 export namespace wasmto::protocol
 {
-inline constexpr unsigned SCHEMA_MAJOR           = 3;
+inline constexpr unsigned SCHEMA_MAJOR           = 2;
 inline constexpr unsigned SCHEMA_MINOR           = 0;
 inline constexpr char     BINDING_SECTION_NAME[] = "wasmto_bindings";
 enum class AbiType : unsigned char
@@ -41,7 +41,8 @@ enum class ObjectOperation : unsigned char
     Static,
     Factory,
     Consume,
-    Release
+    Release,
+    Function
 };
 inline constexpr char     TYPE_SECTION_NAME[]  = "wasmto_types";
 inline constexpr unsigned TYPE_MAGIC           = 0x03595457;

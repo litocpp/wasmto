@@ -77,19 +77,9 @@ auto quoted_call(std::string_view source, std::string_view name) -> std::optiona
     return std::string(source.substr(position + 1, end - position - 1));
 }
 
-auto has_word(std::string_view source, std::string_view word) noexcept -> bool {
-    auto position = source.find(word);
-    while (position != std::string_view::npos) {
-        const auto left =
-            position == 0 || (! std::isalnum(static_cast<unsigned char>(source[position - 1])) &&
-                              source[position - 1] != '_');
-        const auto end = position + word.size();
-        const auto right =
-            end == source.size() ||
-            (! std::isalnum(static_cast<unsigned char>(source[end])) && source[end] != '_');
-        if (left && right) return true;
-        position = source.find(word, position + 1);
-    }
+auto has_option(pmacro::TokenStream options, std::string_view name) -> bool {
+    for (auto token : options)
+        if (token.kind() == pmacro::TokenKind::Ident && token.spelling() == name) return true;
     return false;
 }
 
@@ -136,8 +126,10 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context& context) noexcept
     const auto& function  = std::get<pmacro::FunctionInfo>((*snapshot)->data);
     const auto  name      = *(*snapshot)->name;
     auto        arguments = rendered(input.arguments);
-    bool        serde = has_word(arguments, "serde"), importing = has_word(arguments, "import");
-    auto        exported = quoted_call(arguments, "export_name");
+    bool        serde     = has_option(input.arguments, "serde"),
+                importing = has_option(input.arguments, "import");
+    bool        object    = has_option(input.arguments, "object");
+    auto        exported  = quoted_call(arguments, "export_name");
     if (importing == exported.has_value())
         return emit_error(
             context, input.attribute_span, "wasmto bindgen requires either import or export_name");
@@ -146,17 +138,21 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context& context) noexcept
         return emit_error(context,
                           input.item_span,
                           "wasmto import requires a declaration and export requires a definition");
-    unsigned flags = (has_word(arguments, "method") ? metadata::Method : 0) |
-                     (has_word(arguments, "getter") ? metadata::Getter : 0) |
-                     (has_word(arguments, "async") ? metadata::Async : 0);
+    unsigned flags = (has_option(input.arguments, "method") ? metadata::Method : 0) |
+                     (has_option(input.arguments, "getter") ? metadata::Getter : 0) |
+                     (has_option(input.arguments, "async") ? metadata::Async : 0);
     if (serde && (flags || function.constexpr_))
         return emit_error(context,
                           input.attribute_span,
                           "serde bindings do not support method/getter/async flags");
-    auto module   = quoted_call(arguments, "js_module").value_or(importing ? "wasmto" : "");
-    auto ns       = quoted_call(arguments, "js_namespace").value_or("");
-    auto cls      = quoted_call(arguments, "js_class").value_or("");
-    auto js       = quoted_call(arguments, "js_name").value_or(name);
+    auto module = quoted_call(arguments, "js_module").value_or(importing ? "wasmto" : "");
+    auto ns     = quoted_call(arguments, "js_namespace").value_or("");
+    auto cls    = quoted_call(arguments, "js_class").value_or("");
+    auto js     = quoted_call(arguments, "js_name").value_or(name);
+    if (object && (importing || flags || function.constexpr_ || ! cls.empty() || ! ns.empty()))
+        return emit_error(context,
+                          input.attribute_span,
+                          "object functions require a synchronous unqualified export");
     auto symbol   = importing ? "__wasmto_bindgen_" + name : *exported;
     auto identity = std::string(context.macro_identity()) +
                     "::" + (*snapshot)->qualified_name.value_or(name) +
@@ -212,7 +208,7 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context& context) noexcept
                   "_result(*)(" + args + ")>(&" + name + ");";
     auto lambda = "[](" + parameters + ")->" + prefix + "_result{return " + prefix + "_function" +
                   '(' + forwarding + ");}";
-    if (! serde) {
+    if (! serde && ! object) {
         auto sig = prefix + "_signature";
         source += "using " + sig + "=wasmto::abi::Signature<" + (importing ? "true" : "false") +
                   ',' + std::to_string(flags) + ',' + types + ">;";
@@ -231,32 +227,43 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context& context) noexcept
                   (importing ? "true" : "false") + ',' + std::to_string(flags) + ',' + types +
                   ">()));";
     } else {
-        auto record =
-            metadata::BindingRecord { .kind         = importing ? metadata::RecordKind::Import
-                                                                : metadata::RecordKind::Export,
-                                      .flags        = metadata::Serde,
-                                      .producer     = "wasmto-macro@0.1.0",
-                                      .identity     = identity,
-                                      .js_module    = module,
-                                      .js_namespace = ns,
-                                      .js_class     = cls,
-                                      .js_name      = js,
-                                      .wasm_symbol  = symbol,
-                                      .result       = metadata::AbiType::JsValue,
-                                      .arguments    = std::vector<metadata::AbiType>(
-                                          function.parameters.size(), metadata::AbiType::JsValue) };
+        auto record = metadata::BindingRecord {
+            .kind  = importing ? metadata::RecordKind::Import : metadata::RecordKind::Export,
+            .flags = static_cast<std::uint8_t>((serde ? metadata::Serde : 0) |
+                                               (object ? metadata::Object : 0)),
+            .operation =
+                object ? metadata::ObjectOperation::Function : metadata::ObjectOperation::None,
+            .producer     = "wasmto-macro@0.1.0",
+            .identity     = identity,
+            .js_module    = module,
+            .js_namespace = ns,
+            .js_class     = cls,
+            .js_name      = js,
+            .wasm_symbol  = symbol,
+            .result       = metadata::AbiType::JsValue,
+            .arguments    = std::vector<metadata::AbiType>(function.parameters.size(),
+                                                           metadata::AbiType::JsValue)
+        };
         auto encoded = metadata::encode(record);
         if (! encoded) return emit_error(context, input.attribute_span, encoded.error().message);
         source += "asm(R\"wasmto(.section .custom_section." +
                   std::string(metadata::BINDING_SECTION_NAME) + ",\"\",@\n" +
                   metadata::assembly_bytes(*encoded) + ".text\n)wasmto\");";
-        source += "asm((wasmto::serde::binding_description<" + quote(identity) + ',' +
-                  quote(quoted_call(arguments, "type_domain").value_or("wasmto")) + ',' +
-                  (importing ? "true" : "false") + ',' + types + ">()));";
+        auto policy = serde ? "wasmto::serde::ObjectValues" : "wasmto::objects::DirectValues";
+        auto domain = quote(quoted_call(arguments, "type_domain").value_or("wasmto"));
+        if (object)
+            source += "asm((wasmto::objects::description<" + std::string(policy) + ',' +
+                      quote(identity) + ',' + domain + ',' + types + ">()));";
+        else
+            source += "asm((wasmto::serde::binding_description<" + quote(identity) + ',' + domain +
+                      ',' + (importing ? "true" : "false") + ',' + types + ">()));";
         source += "extern \"C\" " + attribute + "auto " + raw + '(' + raw_parameters +
                   ")noexcept->rstd::uint64_t";
+        auto call = object ? "wasmto::objects::PolicyCall<" + std::string(policy) +
+                                 (args.empty() ? "" : "," + args)
+                           : "wasmto::serde::ExportCall<" + args;
         source += importing ? ";"
-                            : "{return wasmto::serde::ExportCall<" + args + ">::call(" + lambda +
+                            : "{return " + call + ">::call(" + lambda +
                                   (names.empty() ? "" : ',' + names) + ");}";
     }
     if (importing) {
@@ -281,6 +288,8 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context& context) noexcept
 struct ObjectOptions {
     std::optional<std::string> name;
     bool                       factory = false;
+    bool                       serde   = false;
+    std::optional<std::string> domain;
 };
 auto object_options(pmacro::Context& context, const std::vector<pmacro::HelperInfo>& helpers)
     -> std::expected<std::optional<ObjectOptions>, std::string> {
@@ -300,21 +309,27 @@ auto object_options(pmacro::Context& context, const std::vector<pmacro::HelperIn
             if (token.spelling() == "factory") {
                 if (result->factory) return std::unexpected("duplicate factory option");
                 result->factory = true;
-            } else if (token.spelling() == "js_name") {
-                if (result->name || ++i == tokens->size())
-                    return std::unexpected("invalid object js_name");
+            } else if (token.spelling() == "serde") {
+                if (result->serde) return std::unexpected("duplicate serde option");
+                result->serde = true;
+            } else if (token.spelling() == "js_name" || token.spelling() == "type_domain") {
+                auto  option  = std::string(token.spelling());
+                auto& setting = option == "js_name" ? result->name : result->domain;
+                if (setting || ++i == tokens->size())
+                    return std::unexpected("invalid object " + option);
                 auto group = (*tokens)[i];
                 if (group.kind() != pmacro::TokenKind::Group ||
                     group.delimiter() != pmacro::Delimiter::Parenthesis)
-                    return std::unexpected("object js_name requires parentheses");
+                    return std::unexpected("object " + option + " requires parentheses");
                 auto args = group.children();
                 if (args.size() != 1 || args[0].kind() != pmacro::TokenKind::Literal)
-                    return std::unexpected("object js_name requires one string literal");
+                    return std::unexpected("object " + option + " requires one string literal");
                 auto value = std::string(args[0].spelling());
                 if (value.size() < 3 || value.front() != '"' || value.back() != '"' ||
                     value.find('\\') != std::string::npos)
-                    return std::unexpected("object js_name requires an unescaped nonempty string");
-                result->name = value.substr(1, value.size() - 2);
+                    return std::unexpected("object " + option +
+                                           " requires an unescaped nonempty string");
+                setting = value.substr(1, value.size() - 2);
             } else
                 return std::unexpected("unsupported object option: " +
                                        std::string(token.spelling()));
@@ -338,8 +353,9 @@ auto object(pmacro::DeriveInput input, pmacro::Context& context) noexcept
             context, input.item_span, "wasmto object requires wasm32-unknown-unknown");
     auto options = object_options(context, (*snapshot)->helpers);
     if (! options) return emit_error(context, input.item_span, options.error());
-    if (*options && (*options)->factory)
-        return emit_error(context, input.item_span, "factory applies only to static methods");
+    if (*options && ((*options)->factory || (*options)->serde || (*options)->domain))
+        return emit_error(
+            context, input.item_span, "factory/serde/type_domain apply only to methods");
     auto class_name = options->value_or(ObjectOptions {}).name.value_or(*(*snapshot)->name);
     for (const auto& field : record->fields) {
         auto settings = object_options(context, field.helpers);
@@ -378,21 +394,24 @@ auto object(pmacro::DeriveInput input, pmacro::Context& context) noexcept
                                              std::string               name,
                                              std::string               result,
                                              std::vector<std::string>  args,
-                                             std::string               expression) -> bool {
+                                             std::string               expression,
+                                             const ObjectOptions&      settings = {}) -> bool {
         auto symbol   = prefix + "_" + std::to_string(index++);
         auto identity = "wasmto::object::" + *(*snapshot)->qualified_name + "::" + name;
-        metadata::BindingRecord binding { .kind        = metadata::RecordKind::Export,
-                                          .flags       = metadata::Object,
-                                          .operation   = operation,
-                                          .producer    = "wasmto-macro@0.1.0",
-                                          .identity    = identity,
-                                          .js_class    = class_name,
-                                          .js_name     = name,
-                                          .wasm_symbol = symbol,
-                                          .result      = metadata::AbiType::JsValue,
-                                          .arguments   = std::vector<metadata::AbiType>(
-                                              args.size(), metadata::AbiType::JsValue) };
-        auto                    encoded = metadata::encode(binding);
+        metadata::BindingRecord binding {
+            .kind        = metadata::RecordKind::Export,
+            .flags       = static_cast<std::uint8_t>(metadata::Object |
+                                                     (settings.serde ? metadata::Serde : 0)),
+            .operation   = operation,
+            .producer    = "wasmto-macro@0.1.0",
+            .identity    = identity,
+            .js_class    = class_name,
+            .js_name     = name,
+            .wasm_symbol = symbol,
+            .result      = metadata::AbiType::JsValue,
+            .arguments   = std::vector<metadata::AbiType>(args.size(), metadata::AbiType::JsValue)
+        };
+        auto encoded = metadata::encode(binding);
         if (! encoded) return false;
         std::string types, parameters, raw, raw_names;
         for (std::size_t i = 0; i < args.size(); ++i) {
@@ -410,14 +429,18 @@ auto object(pmacro::DeriveInput input, pmacro::Context& context) noexcept
         auto source = "asm(R\"wasmto(.section .custom_section." +
                       std::string(metadata::BINDING_SECTION_NAME) + ",\"\",@\n" +
                       metadata::assembly_bytes(*encoded) + ".text\n)wasmto\");";
-        source += "asm((wasmto::objects::description<" + quote(identity) + "," + result +
+        auto policy =
+            settings.serde ? "wasmto::serde::ObjectValues" : "wasmto::objects::DirectValues";
+        source += "asm((wasmto::objects::description<" + std::string(policy) + ',' +
+                  quote(identity) + ',' + quote(settings.domain.value_or("wasmto")) + "," + result +
                   (types.empty() ? "" : "," + types) + ">()));";
         source += "extern \"C\" [[clang::export_name(" + quote(symbol) + ")]] auto " + symbol +
                   "(" + raw + ") noexcept -> rstd::uint64_t { return ";
         if (operation == metadata::ObjectOperation::Release)
             source += "wasmto::objects::release<" + qualified + ">(r0);}";
         else
-            source += "wasmto::objects::Call<" + types + ">::call([](" + parameters + ")->" +
+            source += "wasmto::objects::PolicyCall<" + std::string(policy) +
+                      (types.empty() ? "" : "," + types) + ">::call([](" + parameters + ")->" +
                       result + " { return " + expression + "; }" +
                       (raw_names.empty() ? "" : "," + raw_names) + ");}";
         return append(source);
@@ -426,6 +449,8 @@ auto object(pmacro::DeriveInput input, pmacro::Context& context) noexcept
         auto settings = object_options(context, method.helpers);
         if (! settings) return emit_error(context, input.item_span, settings.error());
         if (! *settings) continue;
+        if ((*settings)->domain && ! (*settings)->serde)
+            return emit_error(context, input.item_span, "type_domain requires serde");
         const auto& f           = method.function;
         bool        constructor = method.kind == pmacro::MethodKind::Constructor;
         bool        factory     = (*settings)->factory;
@@ -496,7 +521,7 @@ auto object(pmacro::DeriveInput input, pmacro::Context& context) noexcept
                          : consuming ? metadata::ObjectOperation::Consume
                          : receiver  ? metadata::ObjectOperation::Method
                                      : metadata::ObjectOperation::Static;
-        if (! emit_binding(operation, name, result, args, expression))
+        if (! emit_binding(operation, name, result, args, expression, **settings))
             return std::unexpected(pmacro::Error::Failure);
     }
     if (! emit_binding(metadata::ObjectOperation::Release,

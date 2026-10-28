@@ -22,7 +22,8 @@ auto codec_quote(std::string_view text) -> std::string {
 }
 export auto generated_codecs(const metadata::BindingGraph& model) -> std::string {
     if (std::ranges::none_of(model.bindings, [](const auto& r) {
-            return r.kind == metadata::RecordKind::Export && (r.flags & metadata::Serde);
+            return r.kind == metadata::RecordKind::Export && (r.flags & metadata::Serde) &&
+                   ! (r.flags & metadata::Object);
         }))
         return {};
     std::string output = "\nconst valueSchemas = [\n";
@@ -147,7 +148,8 @@ function valueDecoder(limits) {
 export const codecs = Object.freeze({
 )js";
     for (const auto& binding : model.bindings) {
-        if (binding.kind != metadata::RecordKind::Export || ! (binding.flags & metadata::Serde))
+        if (binding.kind != metadata::RecordKind::Export || ! (binding.flags & metadata::Serde) ||
+            (binding.flags & metadata::Object))
             continue;
         const auto& fn = *std::ranges::find(
             model.types.functions, binding.identity, &metadata::FunctionType::identity);

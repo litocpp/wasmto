@@ -95,7 +95,9 @@ auto validate_types(std::span<const BindingRecord> records, const TypeGraph& gra
                 return std::unexpected("object types require an object binding");
         }
         if (record.flags & (Serde | Object)) {
-            if (! function->described || (record.flags != Serde && record.flags != Object) ||
+            if (! function->described ||
+                (record.flags != Serde && record.flags != Object &&
+                 record.flags != (Object | Serde)) ||
                 record.result != AbiType::JsValue ||
                 ! std::ranges::all_of(record.arguments, [](auto arg) {
                     return arg == AbiType::JsValue;
@@ -149,22 +151,41 @@ auto collect_classes(std::span<const BindingRecord> records, const TypeGraph& ty
                 return std::unexpected("object operation on non-object binding");
             continue;
         }
-        if (record.kind != RecordKind::Export || record.flags != Object ||
-            record.js_class.empty() || record.operation == ObjectOperation::None ||
-            ! record.js_namespace.empty())
+        bool free_function = record.operation == ObjectOperation::Function;
+        if (record.kind != RecordKind::Export ||
+            (record.flags != Object && record.flags != (Object | Serde)) ||
+            (free_function ? ! record.js_class.empty() : record.js_class.empty()) ||
+            record.operation == ObjectOperation::None ||
+            record.operation > ObjectOperation::Function || ! record.js_namespace.empty())
             return std::unexpected("invalid object binding");
-        if (! names[record.js_class].insert(record.js_name).second)
+        if (! free_function && ! names[record.js_class].insert(record.js_name).second)
             return std::unexpected("duplicate object member: " + record.js_class + "." +
                                    record.js_name);
         auto shape = std::ranges::find(types.functions, record.identity, &FunctionType::identity);
         if (shape == types.functions.end()) return std::unexpected("missing object function type");
         auto supported = [&](TypeRef ref) {
-            if (ref >= types.types.size()) return false;
-            auto kind = types.types[ref].kind;
-            return kind == TypeKind::OwnedObject || kind == TypeKind::BorrowedObject ||
-                   kind == TypeKind::Void || kind == TypeKind::Boolean ||
-                   kind == TypeKind::Signed || kind == TypeKind::Unsigned ||
-                   kind == TypeKind::Float || kind == TypeKind::String || kind == TypeKind::Unknown;
+            std::set<TypeRef> seen;
+            auto              visit = [&](auto&& self, TypeRef current, bool root) -> bool {
+                if (current >= types.types.size()) return false;
+                const auto& type = types.types[current];
+                auto        kind = type.kind;
+                if (kind == TypeKind::OwnedObject || kind == TypeKind::BorrowedObject) return root;
+                if (! seen.insert(current).second) return true;
+                bool direct = kind == TypeKind::Void || kind == TypeKind::Boolean ||
+                              kind == TypeKind::Signed || kind == TypeKind::Unsigned ||
+                              kind == TypeKind::Float || kind == TypeKind::String ||
+                              kind == TypeKind::Unknown;
+                if (! (record.flags & Serde)) return direct;
+                bool value = direct || kind == TypeKind::Unit || kind == TypeKind::Optional ||
+                             kind == TypeKind::Sequence || kind == TypeKind::Map ||
+                             kind == TypeKind::Record || kind == TypeKind::Enum ||
+                             kind == TypeKind::Variant || kind == TypeKind::ResultValue ||
+                             kind == TypeKind::TaggedOption;
+                return value && std::ranges::all_of(type.children, [&](auto child) {
+                           return self(self, child, false);
+                       });
+            };
+            return visit(visit, ref, true);
         };
         if (! supported(shape->result) || ! std::ranges::all_of(shape->arguments, supported))
             return std::unexpected("unsupported object value type");
@@ -190,8 +211,9 @@ auto collect_classes(std::span<const BindingRecord> records, const TypeGraph& ty
              result.kind != TypeKind::Void))
             return std::unexpected("invalid object release signature");
         if (op == ObjectOperation::Release) releases.insert(record.js_class);
-        if ((record.js_name == "constructor" && op != ObjectOperation::Constructor) ||
-            (record.js_name == "free" && op != ObjectOperation::Release))
+        if (! free_function &&
+            ((record.js_name == "constructor" && op != ObjectOperation::Constructor) ||
+             (record.js_name == "free" && op != ObjectOperation::Release)))
             return std::unexpected("reserved object member operation");
         for (std::size_t a = 0; a < shape->arguments.size(); ++a)
             if (types.types[shape->arguments[a]].kind == TypeKind::BorrowedObject &&
@@ -199,6 +221,7 @@ auto collect_classes(std::span<const BindingRecord> records, const TypeGraph& ty
                 return std::unexpected("borrowed object parameters are unsupported");
         if (result.kind == TypeKind::BorrowedObject)
             return std::unexpected("borrowed object results are unsupported");
+        if (free_function) continue;
         auto& group = classes[record.js_class];
         group.name  = record.js_class;
         group.members.push_back(i);
@@ -219,6 +242,11 @@ struct BindingGraph {
     std::vector<BindingRecord> bindings;
     TypeGraph                  types;
     std::vector<ClassBinding>  classes;
+    auto                       uses_objects() const -> bool {
+        return std::ranges::any_of(bindings, [](const auto& binding) {
+            return (binding.flags & Object) != 0;
+        });
+    }
 };
 auto collect_bindings(std::vector<BindingRecord> records, std::span<const std::uint8_t> bytes)
     -> std::expected<BindingGraph, std::string> {
@@ -356,8 +384,8 @@ auto encode(const BindingRecord& record) -> std::expected<std::vector<std::uint8
     if (! valid_kind(record.kind)) {
         return failure(ErrorCode::InvalidKind, 0, "metadata record kind is invalid");
     }
-    if (! valid_flags(record.flags) ||
-        static_cast<unsigned>(record.operation) > static_cast<unsigned>(ObjectOperation::Release)) {
+    if (! valid_flags(record.flags) || static_cast<unsigned>(record.operation) >
+                                           static_cast<unsigned>(ObjectOperation::Function)) {
         return failure(ErrorCode::InvalidFlags, 0, "metadata binding flags are invalid");
     }
     if (! valid_abi(record.result)) {
@@ -499,7 +527,7 @@ auto decode(std::span<const std::uint8_t> bytes)
         if (! kind) return std::unexpected(std::move(kind.error()));
         if (! flags) return std::unexpected(std::move(flags.error()));
         if (! operation) return std::unexpected(std::move(operation.error()));
-        if (*operation > static_cast<unsigned>(ObjectOperation::Release))
+        if (*operation > static_cast<unsigned>(ObjectOperation::Function))
             return failure(ErrorCode::InvalidFlags, item.offset(), "invalid object operation");
         if (! argument_count) return std::unexpected(std::move(argument_count.error()));
         auto record_kind = static_cast<RecordKind>(*kind);

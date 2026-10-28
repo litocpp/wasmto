@@ -5,7 +5,7 @@ import wasmto.metadata;
 export namespace wasmto::bindgen
 {
 auto generated_objects(const metadata::BindingGraph& model) -> std::string {
-    if (model.classes.empty()) return {};
+    if (! model.uses_objects()) return {};
     auto quote = [](const std::string& value) {
         std::ostringstream out;
         out << std::quoted(value);
@@ -68,50 +68,56 @@ function objectCall(symbol, operation, specs, resultType, args) {
   }
 }
 )JS";
+    auto        emit   = [&](const metadata::BindingRecord& record) {
+        bool        free_function = record.operation == metadata::ObjectOperation::Function;
+        const auto& function      = *std::ranges::find(
+            model.types.functions, record.identity, &metadata::FunctionType::identity);
+        auto op       = record.operation;
+        bool receiver = op == metadata::ObjectOperation::Method ||
+                        op == metadata::ObjectOperation::Consume ||
+                        op == metadata::ObjectOperation::Release;
+        if (free_function) output += "export function ";
+        if (op == metadata::ObjectOperation::Static || op == metadata::ObjectOperation::Factory)
+            output += "static ";
+        output += record.js_name + "(";
+        std::string args = receiver ? "this" : "", specs = "[";
+        for (std::size_t i = 0; i < function.arguments.size(); ++i) {
+            if (i) specs += ',';
+            const auto& type = model.types.types[function.arguments[i]];
+            specs += "[" +
+                     std::to_string(type.kind == metadata::TypeKind::OwnedObject      ? 1
+                                    : type.kind == metadata::TypeKind::BorrowedObject ? 2
+                                                                                      : 0) +
+                     "," + quote(type.name) + "]";
+            if (receiver && i == 0) continue;
+            if (i > (receiver ? 1 : 0)) output += ',';
+            output += "arg" + std::to_string(i);
+            if (! args.empty()) args += ',';
+            args += "arg" + std::to_string(i);
+        }
+        output += ") {\n";
+        if (op == metadata::ObjectOperation::Constructor)
+            output += "if (new.target !== " + record.js_class +
+                      ") throw new TypeError('Object subclassing is unsupported');\n";
+        if (op == metadata::ObjectOperation::Release)
+            output += "const state = objectStates.get(this); if (state?.type === " +
+                      quote(record.js_class) + " && state.status === 'released') return;\n";
+        const auto& result = model.types.types[function.result];
+        output += "return objectCall(" + quote(record.wasm_symbol) + "," +
+                  quote(op == metadata::ObjectOperation::Release ? "free" : "call") + "," + specs +
+                  "]," +
+                  (result.kind == metadata::TypeKind::OwnedObject ? quote(result.name) : "null") +
+                  ",[" + args + "]);\n}\n";
+    };
+    for (const auto& record : model.bindings)
+        if (record.operation == metadata::ObjectOperation::Function) emit(record);
     for (const auto& cls : model.classes) {
         output += "export class " + cls.name + " {\n";
         bool constructor = false;
         for (auto index : cls.members) {
-            const auto& record   = model.bindings[index];
-            const auto& function = *std::ranges::find(
-                model.types.functions, record.identity, &metadata::FunctionType::identity);
-            auto op       = record.operation;
-            bool receiver = op == metadata::ObjectOperation::Method ||
-                            op == metadata::ObjectOperation::Consume ||
-                            op == metadata::ObjectOperation::Release;
-            constructor |= op == metadata::ObjectOperation::Constructor;
-            if (op == metadata::ObjectOperation::Static || op == metadata::ObjectOperation::Factory)
-                output += "static ";
-            output += record.js_name + "(";
-            std::string args = receiver ? "this" : "", specs = "[";
-            for (std::size_t i = 0; i < function.arguments.size(); ++i) {
-                if (i) specs += ',';
-                const auto& type = model.types.types[function.arguments[i]];
-                specs += "[" +
-                         std::to_string(type.kind == metadata::TypeKind::OwnedObject      ? 1
-                                        : type.kind == metadata::TypeKind::BorrowedObject ? 2
-                                                                                          : 0) +
-                         "," + quote(type.name) + "]";
-                if (receiver && i == 0) continue;
-                if (i > (receiver ? 1 : 0)) output += ',';
-                output += "arg" + std::to_string(i);
-                if (! args.empty()) args += ',';
-                args += "arg" + std::to_string(i);
-            }
-            output += ") {\n";
-            if (op == metadata::ObjectOperation::Constructor)
-                output += "if (new.target !== " + cls.name +
-                          ") throw new TypeError('Object subclassing is unsupported');\n";
-            if (op == metadata::ObjectOperation::Release)
-                output +=
-                    "const state = objectStates.get(this); if (state?.type === " + quote(cls.name) +
-                    " && state.status === 'released') return;\n";
-            const auto& result = model.types.types[function.result];
-            output +=
-                "return objectCall(" + quote(record.wasm_symbol) + "," + quote(record.js_name) +
-                "," + specs + "]," +
-                (result.kind == metadata::TypeKind::OwnedObject ? quote(result.name) : "null") +
-                ",[" + args + "]);\n}\n";
+            const auto& record = model.bindings[index];
+            constructor |= record.operation == metadata::ObjectOperation::Constructor;
+            emit(record);
         }
         if (! constructor)
             output += "constructor() { throw new TypeError('Use an object factory'); }\n";

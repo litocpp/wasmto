@@ -547,3 +547,43 @@ struct ImportCall {
     }
 };
 } // namespace wasmto::serde
+
+export namespace wasmto::serde
+{
+template<bool Input>
+struct ObjectValueDescription : DescriptionBytes<Input> {
+    template<typename T>
+    constexpr void type() {
+        if constexpr (__is_void(T))
+            this->byte(protocol::TypeKind::Void);
+        else if constexpr (__is_same(T, JsValue))
+            this->byte(protocol::TypeKind::Unknown);
+        else
+            DescriptionBytes<Input>::template type<T>();
+    }
+};
+struct ObjectValues {
+    template<bool Input>
+    using Description = ObjectValueDescription<Input>;
+    template<typename T>
+    static auto decode(JsValue value) -> Result<T, JsError> {
+        if constexpr (__is_same(T, JsValue))
+            return Ok(rstd::move(value));
+        else {
+            auto decoded = from_value<T>(rstd::move(value));
+            if (decoded.is_err()) return Err(js_error(rstd::move(decoded).unwrap_err_unchecked()));
+            return Ok(rstd::move(decoded).unwrap_unchecked());
+        }
+    }
+    template<typename T>
+    static auto encode(T value) -> Result<JsValue, JsError> {
+        if constexpr (__is_same(T, JsValue))
+            return Ok(rstd::move(value));
+        else {
+            auto encoded = to_value(value);
+            if (encoded.is_err()) return Err(js_error(rstd::move(encoded).unwrap_err_unchecked()));
+            return Ok(rstd::move(encoded).unwrap_unchecked());
+        }
+    }
+};
+} // namespace wasmto::serde
