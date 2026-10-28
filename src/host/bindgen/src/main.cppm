@@ -312,6 +312,8 @@ auto generated_javascript(const metadata::BindingGraph& model)
         "typeof value === 'boolean' ? 3 : Array.isArray(value) ? 5 : "
         "value !== null && (typeof value === 'object' || typeof value === 'function') ? 4 : 0; } "
         "catch { return 4; } },\n"
+        "    __wasmto_runtime_same_value(left,right) { return "
+        "+Object.is(getObject(left),getObject(right)); },\n"
         "    __wasmto_runtime_as_number(value) { return getObject(value); },\n"
         "    __wasmto_runtime_array_buffer_copy(handle,offset,ptr,len) { try { "
         "const value=getObject(handle); Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "
@@ -641,6 +643,11 @@ public:
         case K::Map: return "Record<string, " + type(shape.children[0], input) + ">";
         case K::Optional: return "(" + type(shape.children[0], input) + " | null)";
         case K::Sequence: return "Array<" + type(shape.children[0], input) + ">";
+        case K::ResultValue:
+            return "({ tag: \"Ok\"; value: " + type(shape.children[0], input) +
+                   " } | { tag: \"Err\"; value: " + type(shape.children[1], input) + " })";
+        case K::TaggedOption:
+            return "(\"None\" | { tag: \"Some\"; value: " + type(shape.children[0], input) + " })";
         default: break;
         }
         auto           name  = std::string("T_");
@@ -662,6 +669,15 @@ public:
             for (const auto& variant : shape.variants) {
                 if (! body.empty()) body += " | ";
                 body += js_quote(variant);
+            }
+        } else if (shape.kind == K::Variant) {
+            for (std::size_t i = 0; i < shape.variants.size(); ++i) {
+                if (i) body += " | ";
+                if (graph_.types.at(shape.children[i]).kind == K::Void)
+                    body += js_quote(shape.variants[i]);
+                else
+                    body += "{ tag: " + js_quote(shape.variants[i]) +
+                            "; value: " + type(shape.children[i], input) + " }";
             }
         } else {
             body = "{ ";

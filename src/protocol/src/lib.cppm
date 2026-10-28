@@ -33,7 +33,7 @@ enum BindingFlag : unsigned char
     Serde    = 1 << 5
 };
 inline constexpr char     TYPE_SECTION_NAME[]  = "wasmto_types";
-inline constexpr unsigned TYPE_MAGIC           = 0x02595457;
+inline constexpr unsigned TYPE_MAGIC           = 0x03595457;
 inline constexpr unsigned MAX_TYPE_RECORD_SIZE = 16384;
 inline constexpr unsigned MAX_TYPE_RECORDS     = 4096;
 inline constexpr unsigned MAX_TYPE_NODES       = 4096;
@@ -59,7 +59,10 @@ enum class TypeKind : unsigned char
     F32Array,
     U32Array,
     Promise,
-    UndefinedOptional
+    UndefinedOptional,
+    Variant,
+    ResultValue,
+    TaggedOption
 };
 template<__SIZE_TYPE__ N>
 struct Text {

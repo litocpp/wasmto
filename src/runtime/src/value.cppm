@@ -46,6 +46,8 @@ WASMTO_VALUE_IMPORT("__wasmto_runtime_array_at")
 auto array_at(rstd::uint32_t value, rstd::uint32_t index) -> rstd::uint32_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_value_kind")
 auto value_kind(rstd::uint32_t value) -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_same_value")
+auto same_value(rstd::uint32_t left, rstd::uint32_t right) -> rstd::uint32_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_as_number") auto as_number(rstd::uint32_t value) -> double;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_array_buffer_copy")
 auto array_buffer_copy(rstd::uint32_t value, double offset, rstd::uint32_t ptr, rstd::uint32_t len)
@@ -112,6 +114,9 @@ public:
     auto is_null() const noexcept -> bool { return handle_ == u32(1); }
     auto is_undefined() const noexcept -> bool { return handle_ == u32 {}; }
     auto is_object() const -> bool { return abi::value_kind(raw().to_primitive()) >= 4; }
+    auto same_value(const JsValue& other) const -> bool {
+        return abi::same_value(raw().to_primitive(), other.raw().to_primitive()) != 0;
+    }
     auto as_number() const -> Option<f64> {
         if (abi::value_kind(raw().to_primitive()) != 1) return None();
         return Some(f64(abi::as_number(raw().to_primitive())));

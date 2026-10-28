@@ -126,6 +126,7 @@ public:
         case TypeKind::Map:
         case TypeKind::Promise:
         case TypeKind::UndefinedOptional:
+        case TypeKind::TaggedOption:
             shape.children.push_back(type(depth + 1));
             if (shape.kind == TypeKind::Optional && (shape.children[0].kind == TypeKind::Optional ||
                                                      shape.children[0].kind == TypeKind::Unit))
@@ -156,6 +157,11 @@ public:
             }
             break;
         }
+        case TypeKind::ResultValue:
+            shape.children.push_back(type(depth + 1));
+            shape.children.push_back(type(depth + 1));
+            break;
+        case TypeKind::Variant:
         case TypeKind::Enum: {
             shape.name                  = text();
             auto                  count = number(2);
@@ -165,6 +171,7 @@ public:
                 auto name = text();
                 if (! names.insert(name).second) fail("duplicate enum variant");
                 shape.variants.push_back(std::move(name));
+                if (shape.kind == TypeKind::Variant) shape.children.push_back(type(depth + 1));
             }
             break;
         }
@@ -273,7 +280,7 @@ auto decode_types(std::span<const std::uint8_t> bytes, std::span<const DirectFun
         [&](auto&& self, const TypeShape& shape, const std::string& domain) -> std::string {
         if (! error.empty()) return {};
         bool named = shape.kind == TypeKind::Record || shape.kind == TypeKind::Enum ||
-                     shape.kind == TypeKind::Reference;
+                     shape.kind == TypeKind::Variant || shape.kind == TypeKind::Reference;
         auto key   = named ? "N" + piece(domain) + piece(shape.name)
                            : "S" + std::to_string(static_cast<unsigned>(shape.kind)) + ":" +
                                  std::to_string(shape.bits);
@@ -304,6 +311,19 @@ auto decode_types(std::span<const std::uint8_t> bytes, std::span<const DirectFun
         roots.push_back(std::move(value));
     }
     if (! error.empty()) return std::unexpected(error);
+    for (const auto& root : roots) {
+        if (! nodes.contains(root.result))
+            return std::unexpected("missing type reference: " + root.result);
+        for (const auto& arg : root.args)
+            if (! nodes.contains(arg)) return std::unexpected("missing type reference: " + arg);
+    }
+    for (const auto& [_, node] : nodes)
+        for (const auto& child : node.children)
+            if (! nodes.contains(child)) return std::unexpected("missing type reference: " + child);
+    auto guarded = [](TypeKind kind) {
+        return kind == TypeKind::Sequence || kind == TypeKind::Map || kind == TypeKind::Optional ||
+               kind == TypeKind::TaggedOption;
+    };
     std::map<std::string, unsigned> state, height;
     auto visit = [&](auto&& self, const std::string& key, unsigned depth) -> bool {
         auto node = nodes.find(key);
@@ -312,7 +332,7 @@ auto decode_types(std::span<const std::uint8_t> bytes, std::span<const DirectFun
             return false;
         }
         if (state[key] == 1) {
-            error = "recursive type reference is unsupported: " + node->second.domain +
+            error = "unguarded recursive type reference: " + node->second.domain +
                     "::" + node->second.shape.name;
             return false;
         }
@@ -328,18 +348,17 @@ auto decode_types(std::span<const std::uint8_t> bytes, std::span<const DirectFun
             return false;
         }
         state[key] = 1;
-        for (const auto& child : node->second.children)
-            if (! self(self, child, depth + 1)) return false;
-        for (const auto& child : node->second.children)
-            height[key] = std::max(height[key], 1 + height[child]);
+        if (! guarded(node->second.shape.kind)) {
+            for (const auto& child : node->second.children)
+                if (! self(self, child, depth + 1)) return false;
+            for (const auto& child : node->second.children)
+                height[key] = std::max(height[key], 1 + height[child]);
+        }
         state[key] = 2;
         return true;
     };
-    for (const auto& value : roots) {
-        if (! visit(visit, value.result, 0)) return std::unexpected(error);
-        for (const auto& arg : value.args)
-            if (! visit(visit, arg, 0)) return std::unexpected(error);
-    }
+    for (const auto& [key, _] : nodes)
+        if (! visit(visit, key, 0)) return std::unexpected(error);
     TypeGraph                      graph;
     std::map<std::string, TypeRef> refs;
     for (const auto& [key, node] : nodes)

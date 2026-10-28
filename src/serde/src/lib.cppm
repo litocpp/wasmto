@@ -16,8 +16,54 @@ class JsSequenceAccess;
 class JsMapAccess;
 class JsEnumAccess;
 
+struct Limits {
+    static constexpr size_t depth_capacity = 16;
+    size_t                  max_depth      = depth_capacity;
+    size_t                  max_nodes      = 100000;
+};
+struct ConversionState {
+    Limits  limits;
+    size_t  depth {}, nodes {};
+    JsValue ancestors[Limits::depth_capacity];
+};
+class ConversionFrame {
+    ConversionState* state_ {};
+    ref<str>         error_;
+
+public:
+    explicit ConversionFrame(ConversionState& state, const JsValue* value = nullptr) {
+        if (state.depth >= state.limits.max_depth || state.depth == Limits::depth_capacity) {
+            error_ = "Conversion depth limit exceeded"_str;
+            return;
+        }
+        if (state.nodes >= state.limits.max_nodes) {
+            error_ = "Conversion node limit exceeded"_str;
+            return;
+        }
+        ++state.nodes;
+        if (value && value->is_object()) {
+            for (size_t i = 0; i < state.depth; ++i)
+                if (state.ancestors[i].same_value(*value)) {
+                    error_ = "Cyclic JavaScript value"_str;
+                    return;
+                }
+            state.ancestors[state.depth] = *value;
+        }
+        ++state.depth;
+        state_ = &state;
+    }
+    ConversionFrame(const ConversionFrame&)                    = delete;
+    auto operator=(const ConversionFrame&) -> ConversionFrame& = delete;
+    ~ConversionFrame() {
+        if (state_) state_->ancestors[--state_->depth] = JsValue::undefined();
+    }
+    auto good() const -> bool { return state_ != nullptr; }
+    auto error() const -> ref<str> { return error_; }
+};
+
 class JsSerializer {
-    DataPath path_;
+    DataPath         path_;
+    ConversionState* state_;
 
 public:
     using value_type    = JsValue;
@@ -25,8 +71,14 @@ public:
     using result_type   = Result<JsValue, Error>;
     using sequence_type = JsSequenceSerializer;
     using map_type      = JsMapSerializer;
-    JsSerializer()      = default;
-    explicit JsSerializer(DataPath path): path_(rstd::move(path)) {}
+    explicit JsSerializer(ConversionState& state, DataPath path = {})
+        : path_(rstd::move(path)), state_(&state) {}
+    template<typename T>
+    auto write(const T& value) -> result_type {
+        auto frame = ConversionFrame(*state_);
+        if (! frame.good()) return Err(invalid_value(frame.error()));
+        return rstd::serde::serialize(*this, value);
+    }
     auto invalid_value(ref<str> message) const -> Error {
         return Error::invalid_value(path_.clone(), message);
     }
@@ -64,8 +116,16 @@ public:
         return rstd::serde::serialize(*this, value);
     }
     template<typename T>
-    auto serialize_newtype_variant(ref<str>, const T&) -> result_type {
-        return Err(unsupported("Payload enums are unsupported"_str));
+    auto serialize_newtype_variant(ref<str> name, const T& value) -> result_type {
+        auto child   = JsSerializer(*state_, path_.with_field("value"_str));
+        auto encoded = child.write(value);
+        if (encoded.is_err()) return Err(rstd::move(encoded).unwrap_err_unchecked());
+        auto result = JsValue::record();
+        auto tag    = result.try_set("tag"_str, JsValue::string(name));
+        if (tag.is_err()) return Err(invalid_value("JavaScript tag write failed"_str));
+        auto payload = result.try_set("value"_str, *encoded);
+        if (payload.is_err()) return Err(invalid_value("JavaScript payload write failed"_str));
+        return Ok(rstd::move(result));
     }
     auto serialize_bytes(slice<u8> values) -> result_type;
     auto begin_sequence(usize) -> Result<JsSequenceSerializer, Error>;
@@ -73,19 +133,21 @@ public:
 };
 
 class JsSequenceSerializer {
-    JsValue  value_ = JsValue::array();
-    DataPath path_;
-    usize    index_ {};
-    bool     ended_ {};
+    JsValue          value_ = JsValue::array();
+    DataPath         path_;
+    usize            index_ {};
+    bool             ended_ {};
+    ConversionState* state_;
 
 public:
     using error_type = Error;
-    explicit JsSequenceSerializer(DataPath path): path_(rstd::move(path)) {}
+    JsSequenceSerializer(ConversionState& state, DataPath path)
+        : path_(rstd::move(path)), state_(&state) {}
     template<typename T>
     auto element(const T& value) -> Result<empty, Error> {
         if (ended_) return Err(Error::invariant(path_.clone(), "Sequence already ended"_str));
-        auto serializer = JsSerializer(path_.with_index(index_));
-        auto encoded    = rstd::serde::serialize(serializer, value);
+        auto serializer = JsSerializer(*state_, path_.with_index(index_));
+        auto encoded    = serializer.write(value);
         if (encoded.is_err()) return Err(rstd::move(encoded).unwrap_err_unchecked());
         auto key    = rstd::format("{}", index_);
         auto result = value_.try_set(key.as_str(), *encoded);
@@ -101,20 +163,22 @@ public:
     }
 };
 class JsMapSerializer {
-    JsValue        value_ = JsValue::record();
-    DataPath       path_;
-    Option<String> key_;
-    bool           ended_ {};
+    JsValue          value_ = JsValue::record();
+    DataPath         path_;
+    Option<String>   key_;
+    bool             ended_ {};
+    ConversionState* state_;
 
 public:
     using error_type = Error;
-    explicit JsMapSerializer(DataPath path): path_(rstd::move(path)) {}
+    JsMapSerializer(ConversionState& state, DataPath path)
+        : path_(rstd::move(path)), state_(&state) {}
     template<typename T>
     auto key(const T& value) -> Result<empty, Error> {
         if (ended_ || key_.is_some())
             return Err(Error::invariant(path_.clone(), "Invalid map key state"_str));
-        auto serializer = JsSerializer(path_.clone());
-        auto encoded    = rstd::serde::serialize(serializer, value);
+        auto serializer = JsSerializer(*state_, path_.clone());
+        auto encoded    = serializer.write(value);
         if (encoded.is_err()) return Err(rstd::move(encoded).unwrap_err_unchecked());
         key_ = encoded->as_string();
         if (key_.is_none())
@@ -125,8 +189,8 @@ public:
     auto value(const T& value) -> Result<empty, Error> {
         if (ended_ || key_.is_none())
             return Err(Error::invariant(path_.clone(), "Invalid map value state"_str));
-        auto serializer = JsSerializer(path_.with_field(key_->as_str()));
-        auto encoded    = rstd::serde::serialize(serializer, value);
+        auto serializer = JsSerializer(*state_, path_.with_field(key_->as_str()));
+        auto encoded    = serializer.write(value);
         if (encoded.is_err()) return Err(rstd::move(encoded).unwrap_err_unchecked());
         auto written = value_.try_set(key_->as_str(), *encoded);
         if (written.is_err())
@@ -142,13 +206,13 @@ public:
     }
 };
 inline auto JsSerializer::begin_sequence(usize) -> Result<JsSequenceSerializer, Error> {
-    return Ok(JsSequenceSerializer(path_.clone()));
+    return Ok(JsSequenceSerializer(*state_, path_.clone()));
 }
 inline auto JsSerializer::begin_map(usize) -> Result<JsMapSerializer, Error> {
-    return Ok(JsMapSerializer(path_.clone()));
+    return Ok(JsMapSerializer(*state_, path_.clone()));
 }
 inline auto JsSerializer::serialize_bytes(slice<u8> values) -> result_type {
-    auto sequence = JsSequenceSerializer(path_.clone());
+    auto sequence = JsSequenceSerializer(*state_, path_.clone());
     for (auto value : values) {
         auto result = sequence.element(value);
         if (result.is_err()) return Err(rstd::move(result).unwrap_err_unchecked());
@@ -157,16 +221,23 @@ inline auto JsSerializer::serialize_bytes(slice<u8> values) -> result_type {
 }
 
 class JsDeserializer {
-    JsValue  value_;
-    DataPath path_;
+    JsValue          value_;
+    DataPath         path_;
+    ConversionState* state_;
 
 public:
     using error_type    = Error;
     using sequence_type = JsSequenceAccess;
     using map_type      = JsMapAccess;
     using enum_type     = JsEnumAccess;
-    explicit JsDeserializer(JsValue value, DataPath path = {})
-        : value_(rstd::move(value)), path_(rstd::move(path)) {}
+    JsDeserializer(JsValue value, ConversionState& state, DataPath path = {})
+        : value_(rstd::move(value)), path_(rstd::move(path)), state_(&state) {}
+    template<typename T>
+    auto read() -> Result<T, Error> {
+        auto frame = ConversionFrame(*state_, &value_);
+        if (! frame.good()) return Err(invalid_value(frame.error()));
+        return rstd::serde::deserialize<T>(*this);
+    }
     auto invalid_value(ref<str> message) const -> Error {
         return Error::invalid_value(path_.clone(), message);
     }
@@ -224,15 +295,16 @@ public:
 };
 
 class JsSequenceAccess {
-    JsValue  value_;
-    DataPath path_;
-    usize    length_, index_ {};
-    bool     ended_ {};
+    JsValue          value_;
+    DataPath         path_;
+    usize            length_, index_ {};
+    bool             ended_ {};
+    ConversionState* state_;
 
 public:
     using error_type = Error;
-    JsSequenceAccess(JsValue value, DataPath path, usize length)
-        : value_(rstd::move(value)), path_(rstd::move(path)), length_(length) {}
+    JsSequenceAccess(JsValue value, DataPath path, usize length, ConversionState& state)
+        : value_(rstd::move(value)), path_(rstd::move(path)), length_(length), state_(&state) {}
     template<typename T>
     auto next() -> Result<Option<T>, Error> {
         if (ended_) return Err(Error::invariant(path_.clone(), "Sequence already ended"_str));
@@ -241,8 +313,9 @@ public:
         if (item.is_err())
             return Err(Error::invalid_value(path_.with_index(index_),
                                             "JavaScript element read failed"_str));
-        auto child = JsDeserializer(rstd::move(item).unwrap_unchecked(), path_.with_index(index_));
-        auto decoded = rstd::serde::deserialize<T>(child);
+        auto child =
+            JsDeserializer(rstd::move(item).unwrap_unchecked(), *state_, path_.with_index(index_));
+        auto decoded = child.template read<T>();
         if (decoded.is_err()) return Err(rstd::move(decoded).unwrap_err_unchecked());
         ++index_;
         return Ok(Some(rstd::move(decoded).unwrap_unchecked()));
@@ -255,19 +328,21 @@ public:
     }
 };
 class JsMapAccess {
-    JsValue        value_, keys_;
-    DataPath       path_;
-    usize          length_, index_ {};
-    Option<String> key_;
-    bool           ended_ {};
+    JsValue          value_, keys_;
+    DataPath         path_;
+    usize            length_, index_ {};
+    Option<String>   key_;
+    bool             ended_ {};
+    ConversionState* state_;
 
 public:
     using error_type = Error;
-    JsMapAccess(JsValue value, JsValue keys, DataPath path)
+    JsMapAccess(JsValue value, JsValue keys, DataPath path, ConversionState& state)
         : value_(rstd::move(value)),
           keys_(rstd::move(keys)),
           path_(rstd::move(path)),
-          length_(*keys_.array_length()) {}
+          length_(*keys_.array_length()),
+          state_(&state) {}
     template<typename T>
     auto next_key() -> Result<Option<T>, Error> {
         if (ended_ || key_.is_some())
@@ -275,8 +350,8 @@ public:
         if (index_ == length_) return Ok(None<T>());
         auto value   = keys_.at(index_++);
         key_         = value.as_string();
-        auto child   = JsDeserializer(rstd::move(value), path_.clone());
-        auto decoded = rstd::serde::deserialize<T>(child);
+        auto child   = JsDeserializer(rstd::move(value), *state_, path_.clone());
+        auto decoded = child.template read<T>();
         if (decoded.is_err()) return Err(rstd::move(decoded).unwrap_err_unchecked());
         return Ok(Some(rstd::move(decoded).unwrap_unchecked()));
     }
@@ -289,9 +364,10 @@ public:
         if (value.is_err())
             return Err(
                 Error::invalid_value(rstd::move(path), "JavaScript property read failed"_str));
-        key_       = None();
-        auto child = JsDeserializer(rstd::move(value).unwrap_unchecked(), rstd::move(path));
-        return rstd::serde::deserialize<T>(child);
+        key_ = None();
+        auto child =
+            JsDeserializer(rstd::move(value).unwrap_unchecked(), *state_, rstd::move(path));
+        return child.template read<T>();
     }
     auto ignore_value() -> Result<empty, Error> {
         if (ended_ || key_.is_none())
@@ -307,51 +383,95 @@ public:
     }
 };
 class JsEnumAccess {
-    String   variant_;
-    DataPath path_;
-    bool     consumed_ {};
+    String           variant_;
+    DataPath         path_;
+    Option<JsValue>  object_;
+    ConversionState* state_;
+    bool             consumed_ {};
 
 public:
     using error_type = Error;
-    JsEnumAccess(String variant, DataPath path)
-        : variant_(rstd::move(variant)), path_(rstd::move(path)) {}
+    JsEnumAccess(String           variant,
+                 DataPath         path,
+                 ConversionState& state,
+                 Option<JsValue>  object = None<JsValue>())
+        : variant_(rstd::move(variant)),
+          path_(rstd::move(path)),
+          object_(rstd::move(object)),
+          state_(&state) {}
     auto variant() const -> ref<str> { return variant_.as_str(); }
     auto unit() -> Result<empty, Error> {
         if (consumed_) return Err(Error::invariant(path_.clone(), "Enum already consumed"_str));
         consumed_ = true;
+        if (object_.is_some())
+            return Err(Error::invalid_value(path_.clone(), "Unit variant requires a string"_str));
         return Ok(empty {});
     }
     template<typename T>
     auto value() -> Result<T, Error> {
-        return Err(Error::unsupported(path_.clone(), "Payload enums are unsupported"_str));
+        if (consumed_) return Err(Error::invariant(path_.clone(), "Enum already consumed"_str));
+        consumed_ = true;
+        if (object_.is_none())
+            return Err(Error::invalid_value(path_.clone(), "Variant requires a payload"_str));
+        auto value = object_->try_property("value"_str);
+        auto path  = path_.with_field("value"_str);
+        if (value.is_err())
+            return Err(
+                Error::invalid_value(rstd::move(path), "JavaScript payload read failed"_str));
+        auto child =
+            JsDeserializer(rstd::move(value).unwrap_unchecked(), *state_, rstd::move(path));
+        return child.template read<T>();
     }
 };
 inline auto JsDeserializer::begin_sequence() -> Result<JsSequenceAccess, Error> {
     auto length = value_.try_length();
     if (length.is_err()) return Err(invalid_value("Expected an accessible JavaScript array"_str));
-    return Ok(JsSequenceAccess(value_, path_.clone(), usize(length->as_number()->to_primitive())));
+    return Ok(JsSequenceAccess(
+        value_, path_.clone(), usize(length->as_number()->to_primitive()), *state_));
 }
 inline auto JsDeserializer::begin_map() -> Result<JsMapAccess, Error> {
     auto keys = value_.try_keys();
     if (keys.is_err()) return Err(invalid_value("Expected an accessible JavaScript object"_str));
-    return Ok(JsMapAccess(value_, rstd::move(keys).unwrap_unchecked(), path_.clone()));
+    return Ok(JsMapAccess(value_, rstd::move(keys).unwrap_unchecked(), path_.clone(), *state_));
 }
 inline auto JsDeserializer::begin_enum() -> Result<JsEnumAccess, Error> {
     auto name = value_.as_string();
-    if (name.is_none()) return Err(invalid_value("Expected an enum string"_str));
-    return Ok(JsEnumAccess(rstd::move(name).unwrap_unchecked(), path_.clone()));
+    if (name.is_some())
+        return Ok(JsEnumAccess(rstd::move(name).unwrap_unchecked(), path_.clone(), *state_));
+    auto keys = value_.try_keys();
+    if (keys.is_err() || keys->array_length().unwrap() != usize(2))
+        return Err(invalid_value("Expected a variant string or an object with tag and value"_str));
+    bool tag = false, payload = false;
+    for (usize i {}; i < usize(2); ++i) {
+        auto key = keys->at(i).as_string().unwrap();
+        if (key.as_str() == "tag"_str) tag = true;
+        if (key.as_str() == "value"_str) payload = true;
+    }
+    if (! tag || ! payload)
+        return Err(invalid_value("Variant requires own tag and value fields"_str));
+    auto value = value_.try_property("tag"_str);
+    if (value.is_err())
+        return Err(
+            Error::invalid_value(path_.with_field("tag"_str), "JavaScript tag read failed"_str));
+    name = value->as_string();
+    if (name.is_none())
+        return Err(Error::invalid_value(path_.with_field("tag"_str), "Expected a string tag"_str));
+    return Ok(JsEnumAccess(
+        rstd::move(name).unwrap_unchecked(), path_.clone(), *state_, Some(JsValue(value_))));
 }
 static_assert(rstd::serde::Serializer<JsSerializer>);
 static_assert(rstd::serde::Deserializer<JsDeserializer>);
 template<typename T>
-auto to_value(const T& value) -> Result<JsValue, Error> {
-    auto serializer = JsSerializer {};
-    return rstd::serde::serialize(serializer, value);
+auto to_value(const T& value, Limits limits = {}) -> Result<JsValue, Error> {
+    auto state      = ConversionState { limits };
+    auto serializer = JsSerializer(state);
+    return serializer.write(value);
 }
 template<typename T>
-auto from_value(JsValue value) -> Result<T, Error> {
-    auto deserializer = JsDeserializer(rstd::move(value));
-    return rstd::serde::deserialize<T>(deserializer);
+auto from_value(JsValue value, Limits limits = {}) -> Result<T, Error> {
+    auto state        = ConversionState { limits };
+    auto deserializer = JsDeserializer(rstd::move(value), state);
+    return deserializer.template read<T>();
 }
 inline auto js_error(Error error) -> JsError {
     auto text = rstd::format("{}", error);

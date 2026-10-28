@@ -49,6 +49,37 @@ struct DescriptionBytes : protocol::Bytes {
         --depth;
     }
     constexpr void unit() { byte(protocol::TypeKind::Unit); }
+    template<typename T, typename E>
+    constexpr void result() {
+        byte(protocol::TypeKind::ResultValue);
+        type<T>();
+        type<E>();
+    }
+    template<typename T>
+    constexpr void tagged_option() {
+        byte(protocol::TypeKind::TaggedOption);
+        type<T>();
+    }
+    template<typename Definition>
+    constexpr void variants() {
+        static_assert(Input ? Definition::deserializable : Definition::serializable,
+                      "serde type does not support this binding direction");
+        if (reference<Definition>()) return;
+        byte(protocol::TypeKind::Variant);
+        text(Definition::name);
+        unsigned count {};
+        Definition::variants([&]<typename>() {
+            ++count;
+        });
+        word(count);
+        Definition::variants([&]<typename V>() {
+            text(rstd::serde::Text(V::name));
+            if constexpr (__is_void(typename V::payload_type))
+                byte(protocol::TypeKind::Void);
+            else
+                type<typename V::payload_type>();
+        });
+    }
     template<typename K, typename V>
     constexpr void map() {
         static_assert(__is_same(K, String), "JavaScript record keys must be String");
