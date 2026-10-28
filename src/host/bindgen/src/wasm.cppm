@@ -360,8 +360,9 @@ auto signature_matches(const FunctionType& type, const wasmto::metadata::Binding
         return expected_parameters == type.parameters &&
                std::vector<ValueType> { ValueType::I32 } == type.results;
     }
-    auto results = (record.flags & wasmto::metadata::Serde) ? std::vector { ValueType::I64 }
-                                                            : wasm_type(record.result, true);
+    auto results = (record.flags & (wasmto::metadata::Serde | wasmto::metadata::Object))
+                       ? std::vector { ValueType::I64 }
+                       : wasm_type(record.result, true);
     return expected_parameters == type.parameters && results == type.results;
 }
 

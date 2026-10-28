@@ -4,6 +4,7 @@ import std;
 import wasmto.bindgen.wasm;
 import wasmto.metadata;
 import :codecs;
+import :objects;
 
 namespace metadata = wasmto::metadata;
 namespace bindgen  = wasmto::bindgen;
@@ -173,25 +174,125 @@ auto write_import_result(const metadata::BindingRecord& record, std::string_view
 
 auto generated_javascript(const metadata::BindingGraph& model)
     -> std::expected<std::string, std::string> {
-    const auto&                      records = model.bindings;
-    const auto&                      graph   = model.types;
-    const std::set<std::string_view> reserved {
-        "wasm",         "slab",           "slabNext",    "addObject",    "getObject",
-        "dropObject",   "CodecError",     "codecs",      "valueSchemas", "valueKinds",
-        "valueDecoder", "utf8",           "bytes",       "typedView",    "promise",
-        "lowerString",  "lowerBytes",     "packString",  "packBytes",    "takeString",
-        "takeBytes",    "takeObject",     "caughtValue", "makeImports",  "init",
-        "JSON",         "Object",         "Array",       "Number",       "BigInt",
-        "Promise",      "WebAssembly",    "TextDecoder", "TextEncoder",  "Uint8Array",
-        "Float32Array", "Uint32Array",    "DataView",    "ArrayBuffer",  "String",
-        "Boolean",      "queueMicrotask", "navigator",   "URL",          "Response",
-        "fetch",        "Error",          "TypeError",   "RangeError",   "Math",
-        "Set",          "undefined",      "NaN",         "Infinity"
-    };
+    const auto&                                                        records = model.bindings;
+    const auto&                                                        graph   = model.types;
+    const std::set<std::string_view>                                   reserved { "wasm",
+                                                                                  "slab",
+                                                                                  "slabNext",
+                                                                                  "addObject",
+                                                                                  "getObject",
+                                                                                  "dropObject",
+                                                                                  "CodecError",
+                                                                                  "BindingImports",
+                                                                                  "CodecLimits",
+                                                                                  "codecs",
+                                                                                  "valueSchemas",
+                                                                                  "valueKinds",
+                                                                                  "valueDecoder",
+                                                                                  "utf8",
+                                                                                  "bytes",
+                                                                                  "typedView",
+                                                                                  "promise",
+                                                                                  "lowerString",
+                                                                                  "lowerBytes",
+                                                                                  "packString",
+                                                                                  "packBytes",
+                                                                                  "takeString",
+                                                                                  "takeBytes",
+                                                                                  "takeObject",
+                                                                                  "caughtValue",
+                                                                                  "makeImports",
+                                                                                  "init",
+                                                                                  "JSON",
+                                                                                  "Object",
+                                                                                  "Array",
+                                                                                  "Number",
+                                                                                  "BigInt",
+                                                                                  "Promise",
+                                                                                  "WebAssembly",
+                                                                                  "TextDecoder",
+                                                                                  "TextEncoder",
+                                                                                  "Uint8Array",
+                                                                                  "Float32Array",
+                                                                                  "Uint32Array",
+                                                                                  "DataView",
+                                                                                  "ArrayBuffer",
+                                                                                  "String",
+                                                                                  "Boolean",
+                                                                                  "queueMicrotask",
+                                                                                  "navigator",
+                                                                                  "URL",
+                                                                                  "Response",
+                                                                                  "fetch",
+                                                                                  "Error",
+                                                                                  "TypeError",
+                                                                                  "RangeError",
+                                                                                  "Math",
+                                                                                  "class",
+                                                                                  "function",
+                                                                                  "return",
+                                                                                  "default",
+                                                                                  "export",
+                                                                                  "import",
+                                                                                  "const",
+                                                                                  "let",
+                                                                                  "var",
+                                                                                  "new",
+                                                                                  "this",
+                                                                                  "super",
+                                                                                  "extends",
+                                                                                  "await",
+                                                                                  "yield",
+                                                                                  "delete",
+                                                                                  "void",
+                                                                                  "typeof",
+                                                                                  "instanceof",
+                                                                                  "in",
+                                                                                  "of",
+                                                                                  "enum",
+                                                                                  "implements",
+                                                                                  "interface",
+                                                                                  "package",
+                                                                                  "private",
+                                                                                  "protected",
+                                                                                  "public",
+                                                                                  "static",
+                                                                                  "null",
+                                                                                  "true",
+                                                                                  "false",
+                                                                                  "break",
+                                                                                  "case",
+                                                                                  "catch",
+                                                                                  "continue",
+                                                                                  "debugger",
+                                                                                  "do",
+                                                                                  "else",
+                                                                                  "finally",
+                                                                                  "for",
+                                                                                  "if",
+                                                                                  "switch",
+                                                                                  "throw",
+                                                                                  "try",
+                                                                                  "while",
+                                                                                  "with",
+                                                                                  "Set",
+                                                                                  "WeakMap",
+                                                                                  "objectStates",
+                                                                                  "objectClasses",
+                                                                                  "objectLive",
+                                                                                  "objectPending",
+                                                                                  "objectActive",
+                                                                                  "objectCall",
+                                                                                  "objectState",
+                                                                                  "objectWrap",
+                                                                                  "objectToken",
+                                                                                  "undefined",
+                                                                                  "NaN",
+                                                                                  "Infinity" };
     std::set<std::string>                                              exports;
     std::map<std::vector<std::string>, const metadata::BindingRecord*> paths;
     for (const auto& record : records) {
-        if (record.kind == metadata::RecordKind::Export) {
+        if (record.kind == metadata::RecordKind::Export && ! (record.flags & metadata::Object)) {
             if (reserved.contains(record.js_name))
                 return std::unexpected("JS export conflicts with generated symbol: " +
                                        record.js_name);
@@ -218,6 +319,17 @@ auto generated_javascript(const metadata::BindingGraph& model)
                     return std::unexpected("conflicting JS import path: " + record.js_name);
             }
             paths.emplace(std::move(path), &record);
+        }
+    }
+    for (const auto& cls : model.classes) {
+        if (! js_identifier(cls.name) || reserved.contains(cls.name) ||
+            ! exports.insert(cls.name).second)
+            return std::unexpected("invalid or conflicting JS class name: " + cls.name);
+        for (auto i : cls.members) {
+            const auto& member = records[i];
+            if (! js_identifier(member.js_name) || member.js_name == "prototype" ||
+                member.js_name == "then" || member.js_name == "__wasmtoBrand")
+                return std::unexpected("invalid or reserved JS method name: " + member.js_name);
         }
     }
     auto output = std::string {
@@ -529,20 +641,24 @@ auto generated_javascript(const metadata::BindingGraph& model)
             output += "    return result;\n";
         output += "  };\n";
     }
-    output += "  return imports;\n"
-              "}\n"
-              "export async function init(input, bindings = {}) {\n"
-              "  if (input instanceof Response) input = await input.arrayBuffer();\n"
-              "  if (typeof input === 'string' || input instanceof URL) input = await "
-              "(await fetch(input)).arrayBuffer();\n"
-              "  const result = await WebAssembly.instantiate(input, "
-              "makeImports(bindings));\n"
+    output += "  return imports;\n}\nexport async function init(input, bindings = {}) {\n";
+    if (! model.classes.empty())
+        output += "  if (objectLive || objectPending || objectActive) throw new Error('Cannot "
+                  "replace a Wasm instance while objects are live or initializing');\n"
+                  "  objectPending = true; try {\n";
+    output += "  if (input instanceof Response) input = await input.arrayBuffer();\n"
+              "  if (typeof input === 'string' || input instanceof URL) input = await (await "
+              "fetch(input)).arrayBuffer();\n"
+              "  const result = await WebAssembly.instantiate(input, makeImports(bindings));\n"
               "  wasm = result.instance ? result.instance.exports : result.exports;\n"
               "  if (wasm.__wasm_call_ctors) wasm.__wasm_call_ctors();\n"
-              "  return wasm;\n"
-              "}\n";
+              "  return wasm;\n";
+    if (! model.classes.empty()) output += "  } finally { objectPending = false; }\n";
+    output += "}\n";
+    output += bindgen::generated_objects(model);
     for (const auto& record : records) {
-        if (record.kind != metadata::RecordKind::Export) continue;
+        if (record.kind != metadata::RecordKind::Export || (record.flags & metadata::Object))
+            continue;
         if (! js_identifier(record.js_name)) {
             return std::unexpected("binding export name is not a valid JavaScript identifier");
         }
@@ -633,6 +749,8 @@ public:
         const auto& shape = graph_.types.at(ref);
         using K           = metadata::TypeKind;
         switch (shape.kind) {
+        case K::OwnedObject:
+        case K::BorrowedObject: return shape.name;
         case K::Boolean: return "boolean";
         case K::Signed:
         case K::Unsigned:
@@ -716,6 +834,7 @@ public:
         declarations_[name] = "export type " + name + " = " + body + ";\n";
         return name;
     }
+    auto declares(const std::string& name) const -> bool { return declarations_.contains(name); }
     auto declarations() const -> std::string {
         std::string result;
         for (const auto& [_, value] : declarations_) result += value;
@@ -734,7 +853,8 @@ struct ImportTypes {
         return result + '}';
     }
 };
-auto generated_typescript(const metadata::BindingGraph& model) -> std::string {
+auto generated_typescript(const metadata::BindingGraph& model)
+    -> std::expected<std::string, std::string> {
     const auto& records = model.bindings;
     const auto& graph   = model.types;
     TypeScript  types(graph);
@@ -745,7 +865,9 @@ auto generated_typescript(const metadata::BindingGraph& model) -> std::string {
         auto shape =
             std::ranges::find(graph.functions, record.identity, &metadata::FunctionType::identity);
         bool imported = record.kind == metadata::RecordKind::Import;
-        if (record.kind != metadata::RecordKind::Export && ! imported) continue;
+        if ((record.flags & metadata::Object) ||
+            (record.kind != metadata::RecordKind::Export && ! imported))
+            continue;
         if (imported && (record.flags & metadata::Method)) continue;
         auto signature = std::string("(");
         for (std::size_t i = 0; i < record.arguments.size(); ++i) {
@@ -779,6 +901,37 @@ auto generated_typescript(const metadata::BindingGraph& model) -> std::string {
                     ">; arguments(values: unknown, limits?: CodecLimits): Parameters<typeof " +
                     record.js_name + ">; };\n";
         }
+    }
+    for (const auto& cls : model.classes) {
+        if (types.declares(cls.name))
+            return std::unexpected("JS class conflicts with generated type: " + cls.name);
+        functions +=
+            "export declare class " + cls.name + " { private readonly __wasmtoBrand: void;\n";
+        bool constructor = false;
+        for (auto index : cls.members) {
+            const auto& record = records[index];
+            const auto& shape  = *std::ranges::find(
+                graph.functions, record.identity, &metadata::FunctionType::identity);
+            auto op       = record.operation;
+            bool receiver = op == metadata::ObjectOperation::Method ||
+                            op == metadata::ObjectOperation::Consume ||
+                            op == metadata::ObjectOperation::Release;
+            constructor |= op == metadata::ObjectOperation::Constructor;
+            if (op == metadata::ObjectOperation::Static || op == metadata::ObjectOperation::Factory)
+                functions += "static ";
+            functions += record.js_name + "(";
+            for (std::size_t i = receiver ? 1 : 0; i < shape.arguments.size(); ++i) {
+                if (i > (receiver ? 1 : 0)) functions += ", ";
+                functions +=
+                    "arg" + std::to_string(i) + ": " + types.type(shape.arguments[i], true);
+            }
+            functions += ")";
+            if (op != metadata::ObjectOperation::Constructor)
+                functions += ": " + types.type(shape.result, false);
+            functions += ";\n";
+        }
+        if (! constructor) functions += "private constructor();\n";
+        functions += "}\n";
     }
     return types.declarations() + "export type BindingImports = " + imports.render() +
            ";\n"
@@ -844,6 +997,7 @@ auto run(const Options& options) -> std::expected<void, std::string> {
     if (! javascript) return std::unexpected(std::move(javascript.error()));
     *javascript += bindgen::generated_codecs(*shapes);
     auto typescript = generated_typescript(*shapes);
+    if (! typescript) return std::unexpected(typescript.error());
 
     auto wasm_name  = options.name + ".wasm";
     auto js_name    = options.name + ".js";
@@ -852,7 +1006,7 @@ auto run(const Options& options) -> std::expected<void, std::string> {
     if (! written) return written;
     written = write_text(options.output / js_name, *javascript);
     if (! written) return written;
-    written = write_text(options.output / types_name, typescript);
+    written = write_text(options.output / types_name, *typescript);
     if (! written) return written;
     return write_text(options.response, response_json(wasm_name, js_name, types_name));
 }

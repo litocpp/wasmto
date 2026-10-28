@@ -2,7 +2,7 @@ export module wasmto.protocol;
 
 export namespace wasmto::protocol
 {
-inline constexpr unsigned SCHEMA_MAJOR           = 2;
+inline constexpr unsigned SCHEMA_MAJOR           = 3;
 inline constexpr unsigned SCHEMA_MINOR           = 0;
 inline constexpr char     BINDING_SECTION_NAME[] = "wasmto_bindings";
 enum class AbiType : unsigned char
@@ -30,7 +30,18 @@ enum BindingFlag : unsigned char
     Result   = 1 << 2,
     Async    = 1 << 3,
     Getter   = 1 << 4,
-    Serde    = 1 << 5
+    Serde    = 1 << 5,
+    Object   = 1 << 6
+};
+enum class ObjectOperation : unsigned char
+{
+    None,
+    Constructor,
+    Method,
+    Static,
+    Factory,
+    Consume,
+    Release
 };
 inline constexpr char     TYPE_SECTION_NAME[]  = "wasmto_types";
 inline constexpr unsigned TYPE_MAGIC           = 0x03595457;
@@ -62,7 +73,9 @@ enum class TypeKind : unsigned char
     UndefinedOptional,
     Variant,
     ResultValue,
-    TaggedOption
+    TaggedOption,
+    OwnedObject,
+    BorrowedObject
 };
 template<__SIZE_TYPE__ N>
 struct Text {

@@ -1,6 +1,7 @@
 export module wasmto;
 export import :value;
 export import :binding;
+export import :object;
 import rstd;
 using namespace rstd::prelude;
 export namespace wasmto

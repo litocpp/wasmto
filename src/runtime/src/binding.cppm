@@ -386,6 +386,7 @@ consteval auto binding_description() {
     protocol::Bytes bytes;
     bytes.byte(Import ? 1 : 2);
     bytes.byte(S::flags);
+    bytes.byte(0);
     bytes.word(sizeof...(Args));
     bytes.long_text(protocol::Text("wasmto-macro@0.1.0"));
     bytes.long_text(Identity);

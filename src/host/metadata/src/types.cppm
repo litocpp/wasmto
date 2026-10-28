@@ -111,6 +111,8 @@ public:
         case TypeKind::Bytes:
         case TypeKind::F32Array:
         case TypeKind::U32Array: break;
+        case TypeKind::OwnedObject:
+        case TypeKind::BorrowedObject:
         case TypeKind::Reference: shape.name = text(); break;
         case TypeKind::Signed:
         case TypeKind::Unsigned:
@@ -283,7 +285,7 @@ auto decode_types(std::span<const std::uint8_t> bytes, std::span<const DirectFun
                      shape.kind == TypeKind::Variant || shape.kind == TypeKind::Reference;
         auto key   = named ? "N" + piece(domain) + piece(shape.name)
                            : "S" + std::to_string(static_cast<unsigned>(shape.kind)) + ":" +
-                                 std::to_string(shape.bits);
+                                 std::to_string(shape.bits) + piece(shape.name);
         if (shape.kind == TypeKind::Reference) return key;
         NodeSpec node { .shape = shape, .domain = named ? domain : "" };
         node.shape.children.clear();

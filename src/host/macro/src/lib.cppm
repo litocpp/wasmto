@@ -277,3 +277,233 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context& context) noexcept
         return std::unexpected(pmacro::Error::Failure);
     return input.item;
 }
+
+struct ObjectOptions {
+    std::optional<std::string> name;
+    bool                       factory = false;
+};
+auto object_options(pmacro::Context& context, const std::vector<pmacro::HelperInfo>& helpers)
+    -> std::expected<std::optional<ObjectOptions>, std::string> {
+    std::optional<ObjectOptions> result;
+    for (const auto& helper : helpers) {
+        if (helper.owner != "wasmto::object") continue;
+        if (result || ! helper.arguments)
+            return std::unexpected("invalid or duplicate object helper");
+        auto tokens = context.tokens(*helper.arguments);
+        if (! tokens) return std::unexpected("unavailable object helper");
+        result.emplace();
+        for (std::size_t i = 0; i < tokens->size(); ++i) {
+            auto token = (*tokens)[i];
+            if (token.kind() == pmacro::TokenKind::Punct && token.spelling() == ",") continue;
+            if (token.kind() != pmacro::TokenKind::Ident)
+                return std::unexpected("expected an object helper option");
+            if (token.spelling() == "factory") {
+                if (result->factory) return std::unexpected("duplicate factory option");
+                result->factory = true;
+            } else if (token.spelling() == "js_name") {
+                if (result->name || ++i == tokens->size())
+                    return std::unexpected("invalid object js_name");
+                auto group = (*tokens)[i];
+                if (group.kind() != pmacro::TokenKind::Group ||
+                    group.delimiter() != pmacro::Delimiter::Parenthesis)
+                    return std::unexpected("object js_name requires parentheses");
+                auto args = group.children();
+                if (args.size() != 1 || args[0].kind() != pmacro::TokenKind::Literal)
+                    return std::unexpected("object js_name requires one string literal");
+                auto value = std::string(args[0].spelling());
+                if (value.size() < 3 || value.front() != '"' || value.back() != '"' ||
+                    value.find('\\') != std::string::npos)
+                    return std::unexpected("object js_name requires an unescaped nonempty string");
+                result->name = value.substr(1, value.size() - 2);
+            } else
+                return std::unexpected("unsupported object option: " +
+                                       std::string(token.spelling()));
+        }
+    }
+    return result;
+}
+[[pmacro::define("wasmto")]]
+auto object(pmacro::DeriveInput input, pmacro::Context& context) noexcept
+    -> std::expected<pmacro::TokenStream, pmacro::Error> {
+    auto snapshot = context.declaration();
+    if (! snapshot || ! (*snapshot)->qualified_name || ! (*snapshot)->name)
+        return emit_error(context, input.item_span, "wasmto object requires a named class");
+    auto record = std::get_if<pmacro::RecordInfo>(&(*snapshot)->data);
+    if (! record || record->dependent || record->has_bases ||
+        record->kind == pmacro::RecordKind::Union)
+        return emit_error(
+            context, input.item_span, "wasmto object requires a non-template class without bases");
+    if (! context.target_triple().starts_with("wasm32-unknown-unknown"))
+        return emit_error(
+            context, input.item_span, "wasmto object requires wasm32-unknown-unknown");
+    auto options = object_options(context, (*snapshot)->helpers);
+    if (! options) return emit_error(context, input.item_span, options.error());
+    if (*options && (*options)->factory)
+        return emit_error(context, input.item_span, "factory applies only to static methods");
+    auto class_name = options->value_or(ObjectOptions {}).name.value_or(*(*snapshot)->name);
+    for (const auto& field : record->fields) {
+        auto settings = object_options(context, field.helpers);
+        if (! settings || *settings)
+            return emit_error(context, input.item_span, "object helpers cannot export fields");
+    }
+    auto qualified = "::" + *(*snapshot)->qualified_name;
+    auto quote     = [](std::string_view value) {
+        std::ostringstream out;
+        out << std::quoted(std::string(value));
+        return out.str();
+    };
+    std::string    prefix = "__wasmto_object_";
+    constexpr char hex[]  = "0123456789abcdef";
+    for (unsigned char c : *(*snapshot)->qualified_name) {
+        prefix += hex[c >> 4];
+        prefix += hex[c & 15];
+    }
+    auto output = context.stream();
+    if (! output) return std::unexpected(pmacro::Error::Failure);
+    auto append = [&](const std::string& text) {
+        auto tokens = context.parse(text);
+        return tokens && output->append(*tokens);
+    };
+    auto alias = [&](const std::string& name, const pmacro::TypeInfo& type) {
+        if (! type.type_id) return false;
+        auto tokens = context.tokens(*type.type_id);
+        return append("using " + name + " = ") && tokens && output->append(*tokens) && append(";");
+    };
+    if (! append("constexpr auto wasmto_object_name(" + qualified +
+                 "*) { return wasmto::protocol::Text(" + quote(class_name) + "); }"))
+        return std::unexpected(pmacro::Error::Failure);
+    std::set<std::string> names;
+    std::size_t           index        = 0;
+    auto                  emit_binding = [&](metadata::ObjectOperation operation,
+                                             std::string               name,
+                                             std::string               result,
+                                             std::vector<std::string>  args,
+                                             std::string               expression) -> bool {
+        auto symbol   = prefix + "_" + std::to_string(index++);
+        auto identity = "wasmto::object::" + *(*snapshot)->qualified_name + "::" + name;
+        metadata::BindingRecord binding { .kind        = metadata::RecordKind::Export,
+                                          .flags       = metadata::Object,
+                                          .operation   = operation,
+                                          .producer    = "wasmto-macro@0.1.0",
+                                          .identity    = identity,
+                                          .js_class    = class_name,
+                                          .js_name     = name,
+                                          .wasm_symbol = symbol,
+                                          .result      = metadata::AbiType::JsValue,
+                                          .arguments   = std::vector<metadata::AbiType>(
+                                              args.size(), metadata::AbiType::JsValue) };
+        auto                    encoded = metadata::encode(binding);
+        if (! encoded) return false;
+        std::string types, parameters, raw, raw_names;
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            if (i) {
+                types += ',';
+                parameters += ',';
+                raw += ',';
+                raw_names += ',';
+            }
+            types += args[i];
+            parameters += args[i] + " a" + std::to_string(i);
+            raw += "rstd::uint32_t r" + std::to_string(i);
+            raw_names += "r" + std::to_string(i);
+        }
+        auto source = "asm(R\"wasmto(.section .custom_section." +
+                      std::string(metadata::BINDING_SECTION_NAME) + ",\"\",@\n" +
+                      metadata::assembly_bytes(*encoded) + ".text\n)wasmto\");";
+        source += "asm((wasmto::objects::description<" + quote(identity) + "," + result +
+                  (types.empty() ? "" : "," + types) + ">()));";
+        source += "extern \"C\" [[clang::export_name(" + quote(symbol) + ")]] auto " + symbol +
+                  "(" + raw + ") noexcept -> rstd::uint64_t { return ";
+        if (operation == metadata::ObjectOperation::Release)
+            source += "wasmto::objects::release<" + qualified + ">(r0);}";
+        else
+            source += "wasmto::objects::Call<" + types + ">::call([](" + parameters + ")->" +
+                      result + " { return " + expression + "; }" +
+                      (raw_names.empty() ? "" : "," + raw_names) + ");}";
+        return append(source);
+    };
+    for (const auto& method : record->methods) {
+        auto settings = object_options(context, method.helpers);
+        if (! settings) return emit_error(context, input.item_span, settings.error());
+        if (! *settings) continue;
+        const auto& f           = method.function;
+        bool        constructor = method.kind == pmacro::MethodKind::Constructor;
+        bool        factory     = (*settings)->factory;
+        if (method.access != pmacro::Access::Public || method.implicit || method.virtual_ ||
+            method.volatile_ || (! constructor && method.kind != pmacro::MethodKind::Ordinary) ||
+            f.template_ || f.dependent || f.variadic || f.consteval_ ||
+            ! f.default_calling_convention || f.form == pmacro::FunctionForm::Deleted ||
+            (factory && (! f.static_ || constructor)))
+            return emit_error(context,
+                              method.source.diagnostic.value_or(input.item_span),
+                              "unsupported wasmto object method");
+        if (constructor && (*settings)->name)
+            return emit_error(context, input.item_span, "constructor cannot be renamed");
+        auto name = constructor ? "constructor" : (*settings)->name.value_or(method.name);
+        if (name == "free" || (! constructor && name == "constructor") ||
+            ! names.insert(name).second)
+            return emit_error(context, input.item_span, "duplicate or reserved object method name");
+        auto key    = prefix + "_type" + std::to_string(index);
+        auto result = constructor ? "wasmto::Owned<" + qualified + ">" : key + "_result";
+        if (! constructor && ! alias(result, f.return_type))
+            return emit_error(
+                context, input.item_span, "object method requires a representable return type");
+        bool receiver  = ! constructor && ! f.static_;
+        bool consuming = receiver && method.ref_qualifier == pmacro::RefQualifier::RValue;
+        std::vector<std::string> args;
+        if (receiver)
+            args.push_back((consuming ? "wasmto::Owned<" : "wasmto::objects::Receiver<") +
+                           qualified + ">");
+        std::string method_args, forward;
+        for (std::size_t i = 0; i < f.parameters.size(); ++i) {
+            auto type = key + "_arg" + std::to_string(i);
+            if (f.parameters[i].parameter_pack || ! alias(type, f.parameters[i].type))
+                return emit_error(context,
+                                  input.item_span,
+                                  "object method requires representable value parameters");
+            args.push_back(type);
+            if (i) {
+                method_args += ',';
+                forward += ',';
+            }
+            method_args += type;
+            forward +=
+                "static_cast<" + type + "&&>(a" + std::to_string(i + (receiver ? 1 : 0)) + ")";
+        }
+        std::string expression;
+        if (constructor)
+            expression = result + "::make(" + forward + ")";
+        else {
+            std::string pointer =
+                result + "(" + (receiver ? qualified + "::*" : "*") + ")(" + method_args + ")";
+            if (receiver) {
+                if (method.const_) pointer += " const";
+                if (method.ref_qualifier == pmacro::RefQualifier::LValue) pointer += " &";
+                if (consuming) pointer += " &&";
+            }
+            if (! append("inline constexpr auto " + key + "_method = static_cast<" + pointer +
+                         ">(&" + qualified + "::" + method.name + ");"))
+                return std::unexpected(pmacro::Error::Failure);
+            expression =
+                receiver ? "(" +
+                               std::string(consuming ? "static_cast<" + qualified + "&&>(a0.get())"
+                                                     : "a0.get()") +
+                               ".*" + key + "_method)(" + forward + ")"
+                         : key + "_method(" + forward + ")";
+        }
+        auto operation = constructor ? metadata::ObjectOperation::Constructor
+                         : factory   ? metadata::ObjectOperation::Factory
+                         : consuming ? metadata::ObjectOperation::Consume
+                         : receiver  ? metadata::ObjectOperation::Method
+                                     : metadata::ObjectOperation::Static;
+        if (! emit_binding(operation, name, result, args, expression))
+            return std::unexpected(pmacro::Error::Failure);
+    }
+    if (! emit_binding(metadata::ObjectOperation::Release,
+                       "free",
+                       "void",
+                       { "wasmto::Owned<" + qualified + ">" },
+                       ""))
+        return std::unexpected(pmacro::Error::Failure);
+    return *output;
+}
