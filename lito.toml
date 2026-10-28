@@ -2,7 +2,9 @@
 name = "wasmto"
 members = [
   "src/host/metadata",
+  "src/protocol",
   "src/runtime",
+  "src/serde",
   "src/host/macro",
   "src/host/bindgen",
   "src/futures",
@@ -17,7 +19,9 @@ license = "MIT OR Apache-2.0"
 authors = ["hypengw <hypengwip@gmail.com>"]
 
 [workspace.dependencies]
-rstd-std = "0.1.7"
+rstd-std = "0.1.9"
+rstd-serde = "0.1.9"
+wasmto-protocol = { path = "src/protocol" }
 wasmto-metadata = { path = "src/host/metadata" }
 wasmto-macro = { path = "src/host/macro" }
 wasmto-bindgen = { path = "src/host/bindgen" }

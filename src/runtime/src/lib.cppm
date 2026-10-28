@@ -63,6 +63,17 @@ WASMTO_VALUE_IMPORT("__wasmto_runtime_as_bool")
 auto as_bool(rstd::uint32_t handle) -> rstd::uint32_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_as_string")
 auto as_string(rstd::uint32_t handle) -> rstd::uint64_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_try_keys")
+auto try_keys(rstd::uint32_t handle) -> rstd::uint64_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_try_length")
+auto try_length(rstd::uint32_t handle) -> rstd::uint64_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_try_at")
+auto try_at(rstd::uint32_t handle, rstd::uint32_t index) -> rstd::uint64_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_try_property")
+auto try_property(rstd::uint32_t handle, rstd::uint32_t ptr, rstd::uint32_t len) -> rstd::uint64_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_try_set")
+auto try_set(rstd::uint32_t handle, rstd::uint32_t ptr, rstd::uint32_t len, rstd::uint32_t value)
+    -> rstd::uint64_t;
 #undef WASMTO_VALUE_IMPORT
 }
 
@@ -75,6 +86,8 @@ static_assert(sizeof(f32) == 4 && alignof(f32) == 4);
 static_assert(sizeof(u32) == 4 && alignof(u32) == 4);
 static_assert(rstd::bit_cast<float>(1.0_f32) == 1.0f);
 static_assert(rstd::bit_cast<rstd::uint32_t>(0x80000000_u32) == 0x80000000u);
+
+class JsError;
 
 class JsValue {
 public:
@@ -103,6 +116,11 @@ public:
         if (abi::value_kind(raw().to_primitive()) != 1) return None();
         return Some(f64(abi::as_number(raw().to_primitive())));
     }
+    auto try_keys() const -> Result<JsValue, JsError>;
+    auto try_length() const -> Result<JsValue, JsError>;
+    auto try_at(usize index) const -> Result<JsValue, JsError>;
+    auto try_property(ref<str> name) const -> Result<JsValue, JsError>;
+    auto try_set(ref<str> name, const JsValue& value) const -> Result<JsValue, JsError>;
     auto property(ref<str> name) const -> JsValue;
     void set_property(ref<str> name, const JsValue& value) const;
     auto as_bool() const -> Option<bool> {
@@ -184,6 +202,36 @@ public:
 private:
     JsValue value_;
 };
+
+// The low word owns a success handle; the high word stores an owned error handle plus one.
+inline auto unpack_result(rstd::uint64_t status) -> Result<JsValue, JsError> {
+    if (status >> 32) return Err(JsError(JsValue::from_raw(u32((status >> 32) - 1))));
+    return Ok(JsValue::from_raw(u32(status)));
+}
+inline auto JsValue::try_keys() const -> Result<JsValue, JsError> {
+    return unpack_result(abi::try_keys(raw().to_primitive()));
+}
+inline auto JsValue::try_length() const -> Result<JsValue, JsError> {
+    return unpack_result(abi::try_length(raw().to_primitive()));
+}
+inline auto JsValue::try_at(usize index) const -> Result<JsValue, JsError> {
+    return unpack_result(abi::try_at(raw().to_primitive(), index.to_primitive()));
+}
+inline auto JsValue::try_property(ref<str> name) const -> Result<JsValue, JsError> {
+    return unpack_result(
+        abi::try_property(raw().to_primitive(),
+                          static_cast<rstd::uint32_t>(
+                              reinterpret_cast<rstd::uintptr_t>(name.as_bytes().as_raw_ptr())),
+                          name.len().to_primitive()));
+}
+inline auto JsValue::try_set(ref<str> name, const JsValue& value) const
+    -> Result<JsValue, JsError> {
+    return unpack_result(abi::try_set(raw().to_primitive(),
+                                      static_cast<rstd::uint32_t>(reinterpret_cast<rstd::uintptr_t>(
+                                          name.as_bytes().as_raw_ptr())),
+                                      name.len().to_primitive(),
+                                      value.raw().to_primitive()));
+}
 
 class ArrayBuffer {
 public:

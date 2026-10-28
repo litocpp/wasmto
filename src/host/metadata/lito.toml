@@ -9,3 +9,6 @@ standard = "c++23"
 name = "wasmto-metadata"
 module = "wasmto.metadata"
 archive = "wasmto.metadata"
+
+[dependencies]
+wasmto-protocol = { workspace = true, pub = true }

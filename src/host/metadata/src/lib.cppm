@@ -1,4 +1,5 @@
 export module wasmto.metadata;
+export import :types;
 
 import std;
 
@@ -7,7 +8,7 @@ export namespace wasmto::metadata
 
 inline constexpr std::string_view BINDING_SECTION_NAME = "wasmto_bindings";
 inline constexpr std::uint16_t    SCHEMA_MAJOR         = 1;
-inline constexpr std::uint16_t    SCHEMA_MINOR         = 1;
+inline constexpr std::uint16_t    SCHEMA_MINOR         = 2;
 inline constexpr std::size_t      MAX_RECORD_SIZE      = 1024 * 1024;
 inline constexpr std::size_t      MAX_STRING_SIZE      = 64 * 1024;
 inline constexpr std::size_t      MAX_RECORDS          = 4096;
@@ -45,6 +46,7 @@ enum BindingFlag : std::uint8_t
     Result   = 1 << 2,
     Async    = 1 << 3,
     Getter   = 1 << 4,
+    Serde    = 1 << 5,
 };
 
 struct BindingRecord {
@@ -60,6 +62,28 @@ struct BindingRecord {
     AbiType              result { AbiType::Void };
     std::vector<AbiType> arguments;
 };
+
+auto validate_types(std::span<const BindingRecord> records, std::span<const FunctionShape> shapes)
+    -> std::expected<void, std::string> {
+    for (const auto& record : records) {
+        auto shape = std::ranges::find(shapes, record.identity, &FunctionShape::identity);
+        bool typed = (record.flags & Serde) != 0;
+        if (typed != (shape != shapes.end()))
+            return std::unexpected("typed binding description is missing or unexpected");
+        if (typed && (record.flags != Serde || record.result != AbiType::JsValue ||
+                      ! std::ranges::all_of(record.arguments,
+                                            [](auto type) {
+                                                return type == AbiType::JsValue;
+                                            }) ||
+                      record.arguments.size() != shape->arguments.size() ||
+                      record.kind == RecordKind::RuntimeRequirement))
+            return std::unexpected("type description does not match the binding ABI");
+    }
+    for (const auto& shape : shapes)
+        if (std::ranges::find(records, shape.identity, &BindingRecord::identity) == records.end())
+            return std::unexpected("type description has no matching binding");
+    return {};
+}
 
 enum class ErrorCode
 {
@@ -175,7 +199,7 @@ auto valid_kind(RecordKind kind) noexcept -> bool {
 
 auto valid_flags(std::uint8_t flags) noexcept -> bool {
     constexpr auto known = BindingFlag::Method | BindingFlag::Optional | BindingFlag::Result |
-                           BindingFlag::Async | BindingFlag::Getter;
+                           BindingFlag::Async | BindingFlag::Getter | BindingFlag::Serde;
     return (flags & ~known) == 0;
 }
 
@@ -331,7 +355,7 @@ auto decode(std::span<const std::uint8_t> bytes)
         if (! valid_kind(record_kind)) {
             return failure(ErrorCode::InvalidKind, item.offset() - 1, "invalid metadata kind");
         }
-        if (! valid_flags(*flags)) {
+        if (! valid_flags(*flags) || (*minor < 2 && (*flags & Serde))) {
             return failure(ErrorCode::InvalidFlags, item.offset() - 3, "invalid binding flags");
         }
         auto         record    = BindingRecord { .kind = record_kind, .flags = *flags };

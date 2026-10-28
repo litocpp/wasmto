@@ -1,0 +1,15 @@
+[package]
+name = "wasmto-serde"
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+standard = "c++23"
+[lib]
+name = "wasmto-serde"
+module = "wasmto.serde"
+archive = "wasmto.serde"
+[dependencies]
+rstd-std = { workspace = true }
+wasmto = { workspace = true, pub = true }
+rstd-serde = { workspace = true, pub = true }
+wasmto-protocol = { workspace = true }

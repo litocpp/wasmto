@@ -36,6 +36,7 @@ struct Module {
     std::vector<std::uint32_t>    defined_function_types;
     std::vector<ExportedFunction> exports;
     std::vector<std::uint8_t>     metadata;
+    std::vector<std::uint8_t>     type_metadata;
     bool                          has_memory {};
 };
 
@@ -251,6 +252,9 @@ auto parse_module(std::span<const std::uint8_t> bytes) -> std::expected<Module, 
             if (! name) return std::unexpected(std::move(name.error()));
             auto contents = section.take(section.remaining());
             if (! contents) return std::unexpected(std::move(contents.error()));
+            if (*name == wasmto::metadata::TYPE_SECTION_NAME)
+                module.type_metadata.insert(
+                    module.type_metadata.end(), contents->begin(), contents->end());
             if (*name == wasmto::metadata::BINDING_SECTION_NAME) {
                 module.metadata.insert(module.metadata.end(), contents->begin(), contents->end());
             }
@@ -298,7 +302,8 @@ auto strip_binding_metadata(std::span<const std::uint8_t> bytes)
             auto section = Reader(*payload, reader.offset() - payload->size());
             auto name    = section.name();
             if (! name) return std::unexpected(std::move(name.error()));
-            remove = *name == wasmto::metadata::BINDING_SECTION_NAME;
+            remove = *name == wasmto::metadata::BINDING_SECTION_NAME ||
+                     *name == wasmto::metadata::TYPE_SECTION_NAME;
         }
         if (! remove) {
             output.insert(output.end(), bytes.begin() + start, bytes.begin() + reader.offset());
@@ -355,7 +360,9 @@ auto signature_matches(const FunctionType& type, const wasmto::metadata::Binding
         return expected_parameters == type.parameters &&
                std::vector<ValueType> { ValueType::I32 } == type.results;
     }
-    return expected_parameters == type.parameters && wasm_type(record.result, true) == type.results;
+    auto results = (record.flags & wasmto::metadata::Serde) ? std::vector { ValueType::I64 }
+                                                            : wasm_type(record.result, true);
+    return expected_parameters == type.parameters && results == type.results;
 }
 
 auto validate_bindings(const Module& module, std::vector<wasmto::metadata::BindingRecord> records)

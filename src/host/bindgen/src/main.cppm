@@ -254,6 +254,8 @@ auto generated_javascript(const std::vector<metadata::BindingRecord>& records)
         "function takeObject(handle) { const value = getObject(handle); "
         "dropObject(handle); return "
         "value; }\n"
+        "function caughtValue(action) { try { return BigInt(addObject(action())); } catch(error) { "
+        "return (BigInt(addObject(error)) + 1n) << 32n; } }\n"
         "function makeImports(bindings) {\n"
         "  const imports = { rstd: { panic(ptr, len) { throw new Error(utf8(ptr, "
         "len)); } }, "
@@ -261,6 +263,21 @@ auto generated_javascript(const std::vector<metadata::BindingRecord>& records)
         "    __wasmto_runtime_clone(handle) { return "
         "addObject(getObject(handle)); },\n"
         "    __wasmto_runtime_drop(handle) { dropObject(handle); },\n"
+        "    __wasmto_runtime_try_keys(handle) { return caughtValue(() => { const "
+        "value=getObject(handle); if (value === null || typeof value !== 'object' || "
+        "Array.isArray(value)) throw new TypeError('Expected an object'); return "
+        "Object.keys(value); }); },\n"
+        "    __wasmto_runtime_try_length(handle) { return caughtValue(() => { const "
+        "value=getObject(handle); if (!Array.isArray(value)) throw new TypeError('Expected an "
+        "array'); const length=value.length; if (!Number.isInteger(length) || length < 0 || length "
+        "> 0xffffffff) throw new TypeError('Invalid array length'); return length; }); },\n"
+        "    __wasmto_runtime_try_at(handle,index) { return caughtValue(() => "
+        "getObject(handle)[index]); },\n"
+        "    __wasmto_runtime_try_property(handle,ptr,len) { return caughtValue(() => "
+        "getObject(handle)[utf8(ptr,len)]); },\n"
+        "    __wasmto_runtime_try_set(handle,ptr,len,value) { return caughtValue(() => { "
+        "Object.defineProperty(getObject(handle),utf8(ptr,len),{value:getObject(value),enumerable:"
+        "true,writable:true,configurable:true}); }); },\n"
         "    __wasmto_runtime_object() { return addObject({}); },\n"
         "    __wasmto_runtime_number(value) { return addObject(value); },\n"
         "    __wasmto_runtime_string(ptr,len) { return addObject(utf8(ptr,len)); },\n"
@@ -273,10 +290,11 @@ auto generated_javascript(const std::vector<metadata::BindingRecord>& records)
         "    __wasmto_runtime_array_length(value) { return getObject(value).length; },\n"
         "    __wasmto_runtime_array_at(value,index) { return addObject(getObject(value)[index]); "
         "},\n"
-        "    __wasmto_runtime_value_kind(handle) { const value=getObject(handle); "
+        "    __wasmto_runtime_value_kind(handle) { const value=getObject(handle); try { "
         "return typeof value === 'number' ? 1 : typeof value === 'string' ? 2 : "
         "typeof value === 'boolean' ? 3 : Array.isArray(value) ? 5 : "
-        "value !== null && (typeof value === 'object' || typeof value === 'function') ? 4 : 0; },\n"
+        "value !== null && (typeof value === 'object' || typeof value === 'function') ? 4 : 0; } "
+        "catch { return 4; } },\n"
         "    __wasmto_runtime_as_number(value) { return getObject(value); },\n"
         "    __wasmto_runtime_array_buffer_copy(handle,offset,ptr,len) { try { "
         "const value=getObject(handle); Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "
@@ -402,6 +420,8 @@ auto generated_javascript(const std::vector<metadata::BindingRecord>& records)
             output += "rawResult";
         }
         output += ") => {\n";
+        const auto serde = (record.flags & metadata::BindingFlag::Serde) != 0;
+        if (serde) output += "    return caughtValue(() => {\n";
         auto method = (record.flags & metadata::BindingFlag::Method) != 0;
         if (method) {
             if (record.arguments.empty() || record.arguments[0] != metadata::AbiType::JsValue) {
@@ -455,7 +475,9 @@ auto generated_javascript(const std::vector<metadata::BindingRecord>& records)
             }
         }
         output += getter ? ";\n" : ");\n";
-        if (fallible) {
+        if (serde)
+            output += "    return result; });\n";
+        else if (fallible) {
             auto write = write_import_result(record, "rawResult");
             if (write.empty()) return std::unexpected("fallible void imports are unsupported");
             output += "      " + write +
@@ -531,7 +553,11 @@ auto generated_javascript(const std::vector<metadata::BindingRecord>& records)
             }
         }
         output += ");\n";
-        if (record.result == metadata::AbiType::Void)
+        if (record.flags & metadata::BindingFlag::Serde)
+            output +=
+                "    const error = Number(BigInt.asUintN(64, result) >> 32n); if (error) throw "
+                "takeObject(error - 1); return takeObject(Number(result & 0xffffffffn));\n";
+        else if (record.result == metadata::AbiType::Void)
             output += "    return;\n";
         else if (record.result == metadata::AbiType::Bool)
             output += "    return Boolean(result);\n";
@@ -562,23 +588,126 @@ auto generated_javascript(const std::vector<metadata::BindingRecord>& records)
     return output;
 }
 
-auto generated_typescript(const std::vector<metadata::BindingRecord>& records) -> std::string {
-    auto output = std::string { "export type BindingImports = Record<string, unknown>;\n"
-                                "export declare function init(input: Response | URL | string "
-                                "| BufferSource | "
-                                "WebAssembly.Module, bindings?: BindingImports): "
-                                "Promise<WebAssembly.Exports>;\n" };
-    for (const auto& record : records) {
-        if (record.kind != metadata::RecordKind::Export) continue;
-        output += "export declare function " + record.js_name + "(";
-        for (auto index = std::size_t {}; index < record.arguments.size(); ++index) {
-            if (index != 0) output += ", ";
-            output += "arg" + std::to_string(index) + ": " +
-                      std::string(js_type(record.arguments[index]));
+class TypeScript {
+    std::map<std::string, std::string> declarations_;
+
+public:
+    auto type(const metadata::TypeShape& shape, bool input) -> std::string {
+        using K = metadata::TypeKind;
+        switch (shape.kind) {
+        case K::Boolean: return "boolean";
+        case K::Signed:
+        case K::Unsigned:
+        case K::Float: return "number";
+        case K::String: return "string";
+        case K::Optional: return "(" + type(shape.children[0], input) + " | null)";
+        case K::Sequence: return "Array<" + type(shape.children[0], input) + ">";
+        default: break;
         }
-        output += "): " + js_result_type(record) + ";\n";
+        auto           name  = std::string("T_");
+        constexpr char hex[] = "0123456789abcdef";
+        for (unsigned char c : shape.name) {
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
+                name += c;
+            else {
+                name += '_';
+                name += hex[c >> 4];
+                name += hex[c & 15];
+            }
+        }
+        name += input ? "Input" : "Output";
+        if (declarations_.contains(name)) return name;
+        declarations_[name] = "";
+        std::string body;
+        if (shape.kind == K::Enum) {
+            for (const auto& variant : shape.variants) {
+                if (! body.empty()) body += " | ";
+                body += js_quote(variant);
+            }
+        } else {
+            body = "{ ";
+            std::string aliases;
+            if (input && shape.ignore_unknown) body += "[key: string]: unknown; ";
+            for (std::size_t i = 0; i < shape.fields.size(); ++i) {
+                const auto& field = shape.fields[i];
+                auto        value = type(shape.children[i], input);
+                if (! input || field.aliases.empty()) {
+                    body += js_quote(field.name) + (input && field.defaulted ? "?: " : ": ") +
+                            value + "; ";
+                } else {
+                    std::vector<std::string> names { field.name };
+                    names.insert(names.end(), field.aliases.begin(), field.aliases.end());
+                    aliases += " & (";
+                    for (std::size_t selected = 0; selected < names.size() + field.defaulted;
+                         ++selected) {
+                        if (selected) aliases += " | ";
+                        aliases += "{ ";
+                        for (std::size_t j = 0; j < names.size(); ++j)
+                            aliases += js_quote(names[j]) +
+                                       (j == selected ? ": " + value : "?: never") + "; ";
+                        aliases += "}";
+                    }
+                    aliases += ")";
+                }
+            }
+            body += "}" + aliases;
+        }
+        declarations_[name] = "export type " + name + " = " + body + ";\n";
+        return name;
     }
-    return output;
+    auto declarations() const -> std::string {
+        std::string result;
+        for (const auto& [_, value] : declarations_) result += value;
+        return result;
+    }
+};
+struct ImportTypes {
+    std::map<std::string, ImportTypes> children;
+    std::string                        callable;
+    auto                               render() const -> std::string {
+        if (! callable.empty()) return callable;
+        std::string result = "{ [key: string]: unknown; ";
+        for (const auto& [name, child] : children)
+            result += js_quote(name) + ": " + child.render() + "; ";
+        return result + '}';
+    }
+};
+auto generated_typescript(const std::vector<metadata::BindingRecord>& records,
+                          const std::vector<metadata::FunctionShape>& shapes) -> std::string {
+    TypeScript  types;
+    ImportTypes imports;
+    bool        required_imports = false;
+    std::string functions;
+    for (const auto& record : records) {
+        auto shape = std::ranges::find(shapes, record.identity, &metadata::FunctionShape::identity);
+        bool typed = shape != shapes.end();
+        bool imported = record.kind == metadata::RecordKind::Import;
+        if (record.kind != metadata::RecordKind::Export && ! imported) continue;
+        if (imported && ! typed) continue;
+        auto signature = std::string("(");
+        for (std::size_t i = 0; i < record.arguments.size(); ++i) {
+            if (i) signature += ", ";
+            signature += "arg" + std::to_string(i) + ": " +
+                         (typed ? types.type(shape->arguments[i], ! imported)
+                                : std::string(js_type(record.arguments[i])));
+        }
+        signature += imported ? ") => " : "): ";
+        signature += typed ? types.type(shape->result, imported) : js_result_type(record);
+        if (imported) {
+            required_imports = true;
+            auto* owner      = &imports;
+            if (! record.js_namespace.empty()) owner = &owner->children[record.js_namespace];
+            if (! record.js_class.empty()) owner = &owner->children[record.js_class];
+            owner->children[record.js_name].callable = signature;
+        } else
+            functions += "export declare function " + record.js_name + signature + ";\n";
+    }
+    return types.declarations() + "export type BindingImports = " + imports.render() +
+           ";\n"
+           "export declare function init(input: Response | URL | string | BufferSource | "
+           "WebAssembly.Module, bindings" +
+           (required_imports ? ": " : "?: ") + "BindingImports): Promise<WebAssembly.Exports>;\n" +
+           functions;
 }
 
 auto response_json(std::string_view wasm_name,
@@ -617,6 +746,10 @@ auto run(const Options& options) -> std::expected<void, std::string> {
     }
     auto validated = bindgen::validate_bindings(*module, std::move(*records));
     if (! validated) return std::unexpected(std::move(validated.error().message));
+    auto shapes = metadata::decode_types(module->type_metadata);
+    if (! shapes) return std::unexpected(shapes.error());
+    auto types_valid = metadata::validate_types(*validated, *shapes);
+    if (! types_valid) return std::unexpected(types_valid.error());
     auto final_wasm = bindgen::strip_binding_metadata(*bytes);
     if (! final_wasm) {
         return std::unexpected("cannot remove wasmto metadata at byte " +
@@ -625,7 +758,7 @@ auto run(const Options& options) -> std::expected<void, std::string> {
     }
     auto javascript = generated_javascript(*validated);
     if (! javascript) return std::unexpected(std::move(javascript.error()));
-    auto typescript = generated_typescript(*validated);
+    auto typescript = generated_typescript(*validated, *shapes);
 
     auto wasm_name  = options.name + ".wasm";
     auto js_name    = options.name + ".js";

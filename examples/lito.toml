@@ -8,7 +8,7 @@ license = "MIT OR Apache-2.0"
 authors = ["hypengw <hypengwip@gmail.com>"]
 
 [workspace.dependencies]
-rstd-std = "0.1.7"
+rstd-std = "0.1.9"
 linoise = "0.1.0"
 wasmto = { path = "../src/runtime" }
 wasmto-macro = { path = "../src/host/macro" }

@@ -225,7 +225,7 @@ struct BindingSignature {
     std::vector<Parameter>                     parameters;
 };
 
-auto read_signature(pmacro::Context& context, pmacro::Span fallback)
+auto read_signature(pmacro::Context& context, pmacro::Span fallback, bool serde = false)
     -> std::optional<BindingSignature> {
     auto fail = [&](const pmacro::SourceInfo& source,
                     std::string               message) -> std::optional<BindingSignature> {
@@ -249,22 +249,25 @@ auto read_signature(pmacro::Context& context, pmacro::Span fallback)
     auto result_text       = function->return_type.type_id->text;
     auto result_value_type = result_text;
     bool result_optional = false, result_fallible = false;
-    if (auto inner = wrapped_argument(result_text, "Option")) {
-        result_value_type = std::move(*inner);
-        result_optional   = true;
-    } else if (auto inner = wrapped_argument(result_text, "Result")) {
-        auto compact = abi_spelling(result_text);
-        if (compact.find(",JsError>") == std::string::npos &&
-            compact.find(",wasmto::JsError>") == std::string::npos)
-            return fail(function->return_type.source, "wasmto Result requires JsError");
-        result_value_type = std::move(*inner);
-        result_fallible   = true;
-        if (auto optional = wrapped_argument(result_value_type, "Option")) {
-            result_value_type = std::move(*optional);
+    if (! serde) {
+        if (auto inner = wrapped_argument(result_text, "Option")) {
+            result_value_type = std::move(*inner);
             result_optional   = true;
+        } else if (auto inner = wrapped_argument(result_text, "Result")) {
+            auto compact = abi_spelling(result_text);
+            if (compact.find(",JsError>") == std::string::npos &&
+                compact.find(",wasmto::JsError>") == std::string::npos)
+                return fail(function->return_type.source, "wasmto Result requires JsError");
+            result_value_type = std::move(*inner);
+            result_fallible   = true;
+            if (auto optional = wrapped_argument(result_value_type, "Option")) {
+                result_value_type = std::move(*optional);
+                result_optional   = true;
+            }
         }
     }
-    auto result = classify_type(result_value_type);
+    auto result =
+        serde ? std::optional(metadata::AbiType::JsValue) : classify_type(result_value_type);
     if (! result)
         return fail(function->return_type.source, "unsupported wasmto return type: " + result_text);
     if (result_optional && *result == metadata::AbiType::String)
@@ -274,9 +277,9 @@ auto read_signature(pmacro::Context& context, pmacro::Span fallback)
         if (! parameter.type.type_id || parameter.parameter_pack)
             return fail(parameter.source, "wasmto requires a representable parameter type");
         const auto& type = parameter.type.type_id->text;
-        auto        abi  = classify_type(type);
-        if (! abi || *abi == metadata::AbiType::Void || wrapped_argument(type, "Option") ||
-            wrapped_argument(type, "Result"))
+        auto        abi  = serde ? std::optional(metadata::AbiType::JsValue) : classify_type(type);
+        if (! serde && (! abi || *abi == metadata::AbiType::Void ||
+                        wrapped_argument(type, "Option") || wrapped_argument(type, "Result")))
             return fail(parameter.source, "unsupported wasmto parameter type: " + type);
         parameters.push_back(
             { type, "__wasmto_argument_" + std::to_string(parameters.size()), *abi });
@@ -577,12 +580,14 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context& context) noexcept
         return emit_error(
             context, input.item_span, "wasmto bindgen requires wasm32-unknown-unknown");
     }
-    auto declaration = read_signature(context, input.item_span);
+    auto arguments   = rendered(input.arguments);
+    auto serde       = has_word(arguments, "serde");
+    auto declaration = read_signature(context, input.item_span, serde);
     if (! declaration) return std::unexpected(pmacro::Error::Failure);
-    const auto& function    = std::get<pmacro::FunctionInfo>(declaration->snapshot->data);
-    auto        arguments   = rendered(input.arguments);
-    auto        is_import   = has_word(arguments, "import");
-    auto        export_name = quoted_call(arguments, "export_name");
+    const auto& function = std::get<pmacro::FunctionInfo>(declaration->snapshot->data);
+
+    auto is_import   = has_word(arguments, "import");
+    auto export_name = quoted_call(arguments, "export_name");
     if (! is_import && ! export_name) {
         return emit_error(context,
                           input.attribute_span,
@@ -635,6 +640,7 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context& context) noexcept
     auto record = metadata::BindingRecord {
         .kind  = is_import ? metadata::RecordKind::Import : metadata::RecordKind::Export,
         .flags = static_cast<std::uint8_t>(
+            (serde ? metadata::BindingFlag::Serde : 0) |
             (has_word(arguments, "method") ? metadata::BindingFlag::Method : 0) |
             (has_word(arguments, "getter") ? metadata::BindingFlag::Getter : 0) |
             (declaration->result_optional ? metadata::BindingFlag::Optional : 0) |
@@ -671,42 +677,109 @@ auto bindgen(pmacro::AttributeInput input, pmacro::Context& context) noexcept
     for (std::size_t i = 0; i < function.parameters.size(); ++i)
         if (! alias(prefix + "_arg" + std::to_string(i), function.parameters[i].type))
             return std::unexpected(pmacro::Error::Failure);
-    auto expected_result = expected_value_type(declaration->result, declaration->result_value_type);
-    if (declaration->result_optional) expected_result = "rstd::Option<" + expected_result + ">";
-    if (declaration->result_fallible)
-        expected_result = "rstd::Result<" + expected_result + ",wasmto::JsError>";
-    source += type_assertion(prefix + "_result", expected_result);
-    for (std::size_t i = 0; i < declaration->parameters.size(); ++i)
-        source += type_assertion(
-            prefix + "_arg" + std::to_string(i),
-            expected_value_type(declaration->parameters[i].abi, declaration->parameters[i].type),
-            true);
-    auto raw_name = std::string("__wasmto_raw_") + declaration->name;
-    if (is_import) {
-        source += "extern \"C\" [[clang::import_module(\"" + *module + "\"),clang::import_name(\"" +
-                  symbol + "\")]] auto " + raw_name + '(';
-        append_raw_parameters(source, *declaration);
-        source += ")noexcept->" + raw_result_type(*declaration) + ";\n";
-        if (function.language_linkage == pmacro::LanguageLinkage::C) source += "extern \"C\" ";
-        source += "[[gnu::used]] ";
-        if (function.static_) source += "static ";
-        if (function.inline_) source += "inline ";
-        if (function.constexpr_) source += "constexpr ";
-        source += "auto " + declaration->name + '(';
-        for (std::size_t i = 0; i < declaration->parameters.size(); ++i) {
-            if (i) source += ',';
-            source += prefix + "_arg" + std::to_string(i) + ' ' + declaration->parameters[i].name;
+    if (! serde) {
+        auto expected_result =
+            expected_value_type(declaration->result, declaration->result_value_type);
+        if (declaration->result_optional) expected_result = "rstd::Option<" + expected_result + ">";
+        if (declaration->result_fallible)
+            expected_result = "rstd::Result<" + expected_result + ",wasmto::JsError>";
+        source += type_assertion(prefix + "_result", expected_result);
+        for (std::size_t i = 0; i < declaration->parameters.size(); ++i)
+            source += type_assertion(prefix + "_arg" + std::to_string(i),
+                                     expected_value_type(declaration->parameters[i].abi,
+                                                         declaration->parameters[i].type),
+                                     true);
+        auto raw_name = std::string("__wasmto_raw_") + declaration->name;
+        if (is_import) {
+            source += "extern \"C\" [[clang::import_module(\"" + *module +
+                      "\"),clang::import_name(\"" + symbol + "\")]] auto " + raw_name + '(';
+            append_raw_parameters(source, *declaration);
+            source += ")noexcept->" + raw_result_type(*declaration) + ";\n";
+            if (function.language_linkage == pmacro::LanguageLinkage::C) source += "extern \"C\" ";
+            source += "[[gnu::used]] ";
+            if (function.static_) source += "static ";
+            if (function.inline_) source += "inline ";
+            if (function.constexpr_) source += "constexpr ";
+            source += "auto " + declaration->name + '(';
+            for (std::size_t i = 0; i < declaration->parameters.size(); ++i) {
+                if (i) source += ',';
+                source +=
+                    prefix + "_arg" + std::to_string(i) + ' ' + declaration->parameters[i].name;
+            }
+            source += ')';
+            if (function.exception.state == pmacro::ExceptionState::NonThrowing)
+                source += "noexcept";
+            source += "->" + prefix + "_result";
+            source += import_body(*declaration, raw_name);
+        } else {
+            source += "\nextern \"C\" [[clang::export_name(\"" + *export_name + "\")]] auto " +
+                      raw_name + '(';
+            append_raw_parameters(source, *declaration);
+            source += ")noexcept->" + raw_result_type(*declaration);
+            source += export_body(*declaration);
         }
-        source += ')';
-        if (function.exception.state == pmacro::ExceptionState::NonThrowing) source += "noexcept";
-        source += "->" + prefix + "_result";
-        source += import_body(*declaration, raw_name);
     } else {
-        source += "\nextern \"C\" [[clang::export_name(\"" + *export_name + "\")]] auto " +
-                  raw_name + '(';
+        if (record.flags != metadata::BindingFlag::Serde || has_word(arguments, "async") ||
+            function.constexpr_)
+            return emit_error(context,
+                              input.attribute_span,
+                              "serde bindings do not support method/getter/async flags");
+        auto raw_name = "__wasmto_raw_" + declaration->name;
+        auto types    = prefix + "_result";
+        auto args     = std::string {};
+        auto names    = std::string {};
+        for (std::size_t i = 0; i < declaration->parameters.size(); ++i) {
+            types += ',' + prefix + "_arg" + std::to_string(i);
+            if (i) {
+                args += ',';
+                names += ',';
+            }
+            args += prefix + "_arg" + std::to_string(i);
+            names += is_import ? declaration->parameters[i].name : "__arg" + std::to_string(i);
+        }
+        source += "asm((wasmto::serde::binding_description<\"" + record.identity + "\"," +
+                  (is_import ? "true" : "false") + ',' + types + ">()));";
+        source += "extern \"C\" ";
+        if (is_import)
+            source += "[[clang::import_module(\"" + *module + "\"),clang::import_name(\"" + symbol +
+                      "\")]] ";
+        else
+            source += "[[clang::export_name(\"" + symbol + "\")]] ";
+        source += "auto " + raw_name + '(';
         append_raw_parameters(source, *declaration);
-        source += ")noexcept->" + raw_result_type(*declaration);
-        source += export_body(*declaration);
+        source += ")noexcept->rstd::uint64_t";
+        if (is_import) {
+            source += ";";
+            if (function.language_linkage == pmacro::LanguageLinkage::C) source += "extern \"C\" ";
+            if (function.static_) source += "static ";
+            if (function.inline_) source += "inline ";
+            source += "auto " + declaration->name + '(';
+            for (std::size_t i = 0; i < declaration->parameters.size(); ++i) {
+                if (i) source += ',';
+                source +=
+                    prefix + "_arg" + std::to_string(i) + ' ' + declaration->parameters[i].name;
+            }
+            source += ')';
+            if (function.exception.state == pmacro::ExceptionState::NonThrowing)
+                source += "noexcept";
+            source += "->" + prefix + "_result{return wasmto::serde::ImportCall<" + prefix +
+                      "_result>::call(" + raw_name;
+        } else {
+            source += "{return wasmto::serde::ExportCall<" + args + ">::call([](";
+            for (std::size_t i = 0; i < declaration->parameters.size(); ++i) {
+                if (i) source += ',';
+                source +=
+                    prefix + "_arg" + std::to_string(i) + ' ' + declaration->parameters[i].name;
+            }
+            source += "){return " + declaration->name + '(';
+            for (std::size_t i = 0; i < declaration->parameters.size(); ++i) {
+                if (i) source += ',';
+                source += "rstd::move(" + declaration->parameters[i].name + ')';
+            }
+            source += ");}";
+        }
+        if (! names.empty()) source += ',' + names;
+        source += ");}";
     }
     source += "\nasm(R\"wasmto(.section .custom_section." +
               std::string(metadata::BINDING_SECTION_NAME) + ",\"\",@\n";
