@@ -34,6 +34,8 @@ WASMTO_VALUE_IMPORT("__wasmto_runtime_object") auto object() -> rstd::uint32_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_number") auto number(double value) -> rstd::uint32_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_string")
 auto string(rstd::uint32_t ptr, rstd::uint32_t len) -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_parse_json")
+auto parse_json(rstd::uint32_t ptr, rstd::uint32_t len) -> rstd::uint64_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_array") auto array() -> rstd::uint32_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_record") auto record() -> rstd::uint32_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_promise_reject")
@@ -99,6 +101,7 @@ public:
     }
     static auto error(ref<str> message) -> JsValue;
     static auto string(ref<str> value) -> JsValue;
+    static auto parse_json(ref<str> value) -> Result<JsValue, JsError>;
     static auto array() -> JsValue { return from_raw(u32(abi::array())); }
     static auto record() -> JsValue { return from_raw(u32(abi::record())); }
     void        push(const JsValue& value) const {
@@ -379,6 +382,11 @@ inline auto JsValue::error(ref<str> message) -> JsValue {
     auto pointer = static_cast<rstd::uint32_t>(
         reinterpret_cast<rstd::uintptr_t>(message.as_bytes().as_raw_ptr()));
     return from_raw(u32(abi::error(pointer, message.len().to_primitive())));
+}
+inline auto JsValue::parse_json(ref<str> value) -> Result<JsValue, JsError> {
+    auto pointer = static_cast<rstd::uint32_t>(
+        reinterpret_cast<rstd::uintptr_t>(value.as_bytes().as_raw_ptr()));
+    return unpack_result(abi::parse_json(pointer, value.len().to_primitive()));
 }
 inline auto JsValue::string(ref<str> value) -> JsValue {
     auto pointer = static_cast<rstd::uint32_t>(

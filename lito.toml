@@ -5,6 +5,7 @@ members = [
   "src/protocol",
   "src/runtime",
   "src/serde",
+  "src/serde-json",
   "src/host/macro",
   "src/host/bindgen",
   "src/futures",
@@ -21,6 +22,7 @@ authors = ["hypengw <hypengwip@gmail.com>"]
 [workspace.dependencies]
 rstd-std = "0.1.9"
 rstd-serde = "0.1.9"
+rstd-json = "0.1.9"
 wasmto-protocol = { path = "src/protocol" }
 wasmto-metadata = { path = "src/host/metadata" }
 wasmto-macro = { path = "src/host/macro" }

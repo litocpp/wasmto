@@ -3,6 +3,7 @@ export module wasmto.bindgen;
 import std;
 import wasmto.bindgen.wasm;
 import wasmto.metadata;
+import :codecs;
 
 namespace metadata = wasmto::metadata;
 namespace bindgen  = wasmto::bindgen;
@@ -175,14 +176,17 @@ auto generated_javascript(const metadata::BindingGraph& model)
     const auto&                      records = model.bindings;
     const auto&                      graph   = model.types;
     const std::set<std::string_view> reserved {
-        "wasm",        "slab",        "slabNext",    "addObject",   "getObject",   "dropObject",
-        "utf8",        "bytes",       "typedView",   "promise",     "lowerString", "lowerBytes",
-        "packString",  "packBytes",   "takeString",  "takeBytes",   "takeObject",  "caughtValue",
-        "makeImports", "init",        "Object",      "Array",       "Number",      "BigInt",
-        "Promise",     "WebAssembly", "TextDecoder", "TextEncoder", "Uint8Array",  "Float32Array",
-        "Uint32Array", "DataView",    "ArrayBuffer", "String",      "Boolean",     "queueMicrotask",
-        "navigator",   "URL",         "Response",    "fetch",       "Error",       "TypeError",
-        "RangeError",  "Math",        "Set",         "undefined",   "NaN",         "Infinity"
+        "wasm",         "slab",           "slabNext",    "addObject",    "getObject",
+        "dropObject",   "CodecError",     "codecs",      "valueSchemas", "valueKinds",
+        "valueDecoder", "utf8",           "bytes",       "typedView",    "promise",
+        "lowerString",  "lowerBytes",     "packString",  "packBytes",    "takeString",
+        "takeBytes",    "takeObject",     "caughtValue", "makeImports",  "init",
+        "JSON",         "Object",         "Array",       "Number",       "BigInt",
+        "Promise",      "WebAssembly",    "TextDecoder", "TextEncoder",  "Uint8Array",
+        "Float32Array", "Uint32Array",    "DataView",    "ArrayBuffer",  "String",
+        "Boolean",      "queueMicrotask", "navigator",   "URL",          "Response",
+        "fetch",        "Error",          "TypeError",   "RangeError",   "Math",
+        "Set",          "undefined",      "NaN",         "Infinity"
     };
     std::set<std::string>                                              exports;
     std::map<std::vector<std::string>, const metadata::BindingRecord*> paths;
@@ -298,6 +302,8 @@ auto generated_javascript(const metadata::BindingGraph& model)
         "    __wasmto_runtime_object() { return addObject({}); },\n"
         "    __wasmto_runtime_number(value) { return addObject(value); },\n"
         "    __wasmto_runtime_string(ptr,len) { return addObject(utf8(ptr,len)); },\n"
+        "    __wasmto_runtime_parse_json(ptr,len) { return caughtValue(() => "
+        "JSON.parse(utf8(ptr,len))); },\n"
         "    __wasmto_runtime_array() { return addObject([]); },\n"
         "    __wasmto_runtime_record() { return addObject(Object.create(null)); },\n"
         "    __wasmto_runtime_promise_reject(error) { return "
@@ -734,7 +740,7 @@ auto generated_typescript(const metadata::BindingGraph& model) -> std::string {
     TypeScript  types(graph);
     ImportTypes imports;
     bool        required_imports = false;
-    std::string functions;
+    std::string functions, codecs;
     for (const auto& record : records) {
         auto shape =
             std::ranges::find(graph.functions, record.identity, &metadata::FunctionType::identity);
@@ -763,15 +769,31 @@ auto generated_typescript(const metadata::BindingGraph& model) -> std::string {
             }
             owner->children[record.js_name].callable = signature;
             owner->children[record.js_name].required |= required;
-        } else
+        } else {
             functions += "export declare function " + record.js_name + signature + ";\n";
+            if (record.flags & metadata::Serde)
+                codecs +=
+                    js_quote(record.js_name) +
+                    ": { result(value: unknown, limits?: CodecLimits): ReturnType<typeof " +
+                    record.js_name +
+                    ">; arguments(values: unknown, limits?: CodecLimits): Parameters<typeof " +
+                    record.js_name + ">; };\n";
+        }
     }
     return types.declarations() + "export type BindingImports = " + imports.render() +
            ";\n"
            "export declare function init(input: Response | URL | string | BufferSource | "
            "WebAssembly.Module, bindings" +
            (required_imports ? ": " : "?: ") + "BindingImports): Promise<WebAssembly.Exports>;\n" +
-           functions;
+           functions +
+           (codecs.empty()
+                ? ""
+                : "export declare class CodecError extends TypeError { readonly code: 'type' | "
+                  "'range' | 'limit' | 'cycle'; readonly path: string; constructor(code: 'type' | "
+                  "'range' | 'limit' | 'cycle', path: string, message: string); }\nexport "
+                  "interface CodecLimits { maxDepth?: number; maxNodes?: number "
+                  "}\nexport declare const codecs: {\n" +
+                      codecs + "};\n");
 }
 
 auto response_json(std::string_view wasm_name,
@@ -820,6 +842,7 @@ auto run(const Options& options) -> std::expected<void, std::string> {
     }
     auto javascript = generated_javascript(*shapes);
     if (! javascript) return std::unexpected(std::move(javascript.error()));
+    *javascript += bindgen::generated_codecs(*shapes);
     auto typescript = generated_typescript(*shapes);
 
     auto wasm_name  = options.name + ".wasm";

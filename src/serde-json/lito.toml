@@ -1,0 +1,14 @@
+[package]
+name = "wasmto-serde-json"
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+standard = "c++23"
+[lib]
+name = "wasmto-serde-json"
+module = "wasmto.serde.json"
+archive = "wasmto.serde.json"
+[dependencies]
+rstd-std = { workspace = true }
+wasmto-serde = { path = "../serde", pub = true }
+rstd-json = { workspace = true }

@@ -15,7 +15,7 @@ sources = ["src/wasm.cppm"]
 name = "wasmto-bindgen"
 module = "wasmto.bindgen"
 host-tool = true
-sources = ["src/main.cppm"]
+sources = ["src/main.cppm", "src/codecs.cppm"]
 
 [dependencies]
 wasmto-metadata = { workspace = true, pub = true }
