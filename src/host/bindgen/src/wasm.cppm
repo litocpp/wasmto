@@ -378,7 +378,7 @@ auto validate_bindings(const Module& module, std::vector<wasmto::metadata::Bindi
             return fail(0, "binding metadata contains an empty identity or symbol");
         }
         if (index != 0 && records[index - 1].identity == record.identity) {
-            return fail(0, "binding metadata contains a duplicate identity");
+            return fail(0, "binding metadata contains a duplicate identity: " + record.identity);
         }
         if (wasmto::metadata::borrowed_buffer(record.result))
             return fail(0, "borrowed buffer results are unsupported");

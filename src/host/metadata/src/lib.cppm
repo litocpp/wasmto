@@ -2,13 +2,14 @@ export module wasmto.metadata;
 export import :types;
 
 import std;
+export import wasmto.protocol;
 
 export namespace wasmto::metadata
 {
 
 inline constexpr std::string_view BINDING_SECTION_NAME = "wasmto_bindings";
-inline constexpr std::uint16_t    SCHEMA_MAJOR         = 1;
-inline constexpr std::uint16_t    SCHEMA_MINOR         = 2;
+inline constexpr std::uint16_t    SCHEMA_MAJOR         = protocol::SCHEMA_MAJOR;
+inline constexpr std::uint16_t    SCHEMA_MINOR         = protocol::SCHEMA_MINOR;
 inline constexpr std::size_t      MAX_RECORD_SIZE      = 1024 * 1024;
 inline constexpr std::size_t      MAX_STRING_SIZE      = 64 * 1024;
 inline constexpr std::size_t      MAX_RECORDS          = 4096;
@@ -20,34 +21,9 @@ enum class RecordKind : std::uint8_t
     RuntimeRequirement = 3,
 };
 
-enum class AbiType : std::uint8_t
-{
-    Void,
-    Bool,
-    I32,
-    U32,
-    F32,
-    F64,
-    String,
-    Bytes,
-    JsValue,
-    Promise,
-    BorrowedBytes,
-    F32Slice,
-    U32Slice,
-    MutableBytes,
-    NullableString,
-};
-
-enum BindingFlag : std::uint8_t
-{
-    Method   = 1 << 0,
-    Optional = 1 << 1,
-    Result   = 1 << 2,
-    Async    = 1 << 3,
-    Getter   = 1 << 4,
-    Serde    = 1 << 5,
-};
+using AbiType     = protocol::AbiType;
+using BindingFlag = protocol::BindingFlag;
+using enum protocol::BindingFlag;
 
 struct BindingRecord {
     RecordKind           kind { RecordKind::Export };
@@ -63,26 +39,89 @@ struct BindingRecord {
     std::vector<AbiType> arguments;
 };
 
-auto validate_types(std::span<const BindingRecord> records, std::span<const FunctionShape> shapes)
+auto validate_types(std::span<const BindingRecord> records, const TypeGraph& graph)
     -> std::expected<void, std::string> {
+    auto compatible = [&](TypeRef ref, AbiType abi, bool optional) -> bool {
+        if (ref >= graph.types.size()) return false;
+        const auto* type = &graph.types[ref];
+        if (optional) {
+            if (type->kind != TypeKind::UndefinedOptional || type->children.size() != 1 ||
+                type->children[0] >= graph.types.size())
+                return false;
+            type = &graph.types[type->children[0]];
+        }
+        switch (abi) {
+        case AbiType::Void: return type->kind == TypeKind::Void;
+        case AbiType::Bool: return type->kind == TypeKind::Boolean;
+        case AbiType::I32: return type->kind == TypeKind::Signed && type->bits == 32;
+        case AbiType::U32: return type->kind == TypeKind::Unsigned && type->bits == 32;
+        case AbiType::F32: return type->kind == TypeKind::Float && type->bits == 32;
+        case AbiType::F64: return type->kind == TypeKind::Float && type->bits == 64;
+        case AbiType::String:
+        case AbiType::NullableString: return type->kind == TypeKind::String;
+        case AbiType::JsValue: return type->kind == TypeKind::Unknown;
+        case AbiType::Promise: return type->kind == TypeKind::Promise;
+        case AbiType::F32Slice: return type->kind == TypeKind::F32Array;
+        case AbiType::U32Slice: return type->kind == TypeKind::U32Array;
+        default: return type->kind == TypeKind::Bytes;
+        }
+    };
     for (const auto& record : records) {
-        auto shape = std::ranges::find(shapes, record.identity, &FunctionShape::identity);
-        bool typed = (record.flags & Serde) != 0;
-        if (typed != (shape != shapes.end()))
-            return std::unexpected("typed binding description is missing or unexpected");
-        if (typed && (record.flags != Serde || record.result != AbiType::JsValue ||
-                      ! std::ranges::all_of(record.arguments,
-                                            [](auto type) {
-                                                return type == AbiType::JsValue;
-                                            }) ||
-                      record.arguments.size() != shape->arguments.size() ||
-                      record.kind == RecordKind::RuntimeRequirement))
-            return std::unexpected("type description does not match the binding ABI");
+        if (record.kind == RecordKind::RuntimeRequirement) continue;
+        auto function =
+            std::ranges::find(graph.functions, record.identity, &FunctionType::identity);
+        if (function == graph.functions.end())
+            return std::unexpected("missing function type: " + record.identity);
+        if (record.arguments.size() != function->arguments.size())
+            return std::unexpected("logical and wire argument counts differ: " + record.identity);
+        if (record.flags & Serde) {
+            if (! function->described || record.flags != Serde ||
+                record.result != AbiType::JsValue ||
+                ! std::ranges::all_of(record.arguments, [](auto arg) {
+                    return arg == AbiType::JsValue;
+                }))
+                return std::unexpected("serde description does not match binding ABI: " +
+                                       record.identity);
+        } else {
+            if (! compatible(function->result, record.result, record.flags & Optional))
+                return std::unexpected("logical return does not match wire ABI: " +
+                                       record.identity);
+            for (std::size_t i = 0; i < record.arguments.size(); ++i)
+                if (! compatible(function->arguments[i], record.arguments[i], false))
+                    return std::unexpected("logical argument does not match wire ABI: " +
+                                           record.identity);
+        }
     }
-    for (const auto& shape : shapes)
-        if (std::ranges::find(records, shape.identity, &BindingRecord::identity) == records.end())
-            return std::unexpected("type description has no matching binding");
+    for (const auto& function : graph.functions) {
+        auto record = std::ranges::find(records, function.identity, &BindingRecord::identity);
+        if (record == records.end() || record->kind == RecordKind::RuntimeRequirement)
+            return std::unexpected("type description has no function binding: " +
+                                   function.identity);
+    }
     return {};
+}
+auto collect_types(std::span<const BindingRecord> records, std::span<const std::uint8_t> bytes)
+    -> std::expected<TypeGraph, std::string> {
+    std::vector<DirectFunction> direct;
+    for (const auto& record : records)
+        if (record.kind != RecordKind::RuntimeRequirement && ! (record.flags & Serde))
+            direct.push_back({ record.identity, record.result, record.arguments, record.flags });
+    auto graph = decode_types(bytes, direct);
+    if (! graph) return std::unexpected(graph.error());
+    auto valid = validate_types(records, *graph);
+    if (! valid) return std::unexpected(valid.error());
+    return graph;
+}
+
+struct BindingGraph {
+    std::vector<BindingRecord> bindings;
+    TypeGraph                  types;
+};
+auto collect_bindings(std::vector<BindingRecord> records, std::span<const std::uint8_t> bytes)
+    -> std::expected<BindingGraph, std::string> {
+    auto types = collect_types(records, bytes);
+    if (! types) return std::unexpected(types.error());
+    return BindingGraph { std::move(records), std::move(*types) };
 }
 
 enum class ErrorCode
@@ -355,7 +394,7 @@ auto decode(std::span<const std::uint8_t> bytes)
         if (! valid_kind(record_kind)) {
             return failure(ErrorCode::InvalidKind, item.offset() - 1, "invalid metadata kind");
         }
-        if (! valid_flags(*flags) || (*minor < 2 && (*flags & Serde))) {
+        if (! valid_flags(*flags)) {
             return failure(ErrorCode::InvalidFlags, item.offset() - 3, "invalid binding flags");
         }
         auto         record    = BindingRecord { .kind = record_kind, .flags = *flags };

@@ -11,6 +11,37 @@ struct FieldShape {
     std::vector<std::string> aliases;
     bool                     operator==(const FieldShape&) const = default;
 };
+using TypeRef = std::uint32_t;
+struct TypeDescriptor {
+    TypeKind                 kind {};
+    unsigned                 bits {};
+    std::string              domain, name;
+    bool                     ignore_unknown {};
+    std::vector<FieldShape>  fields;
+    std::vector<std::string> variants;
+    std::vector<TypeRef>     children;
+};
+struct FunctionType {
+    std::string          identity;
+    TypeRef              result {};
+    std::vector<TypeRef> arguments;
+    bool                 described {};
+};
+struct TypeGraph {
+    std::vector<TypeDescriptor> types;
+    std::vector<FunctionType>   functions;
+};
+struct DirectFunction {
+    std::string                    identity;
+    protocol::AbiType              result {};
+    std::vector<protocol::AbiType> arguments;
+    unsigned                       flags {};
+};
+auto decode_types(std::span<const std::uint8_t> bytes, std::span<const DirectFunction> direct = {})
+    -> std::expected<TypeGraph, std::string>;
+} // namespace wasmto::metadata
+namespace wasmto::metadata
+{
 struct TypeShape {
     TypeKind                 kind {};
     unsigned                 bits {};
@@ -22,15 +53,10 @@ struct TypeShape {
     bool                     operator==(const TypeShape&) const = default;
 };
 struct FunctionShape {
-    std::string            identity;
+    std::string            identity, domain;
     TypeShape              result;
     std::vector<TypeShape> arguments;
 };
-auto decode_types(std::span<const std::uint8_t> bytes)
-    -> std::expected<std::vector<FunctionShape>, std::string>;
-} // namespace wasmto::metadata
-namespace wasmto::metadata
-{
 auto valid_utf8(std::string_view value) noexcept -> bool;
 class TypeReader {
     std::span<const std::uint8_t> data_;
@@ -78,7 +104,14 @@ public:
         shape.kind = static_cast<TypeKind>(number(1));
         switch (shape.kind) {
         case TypeKind::Boolean:
-        case TypeKind::String: break;
+        case TypeKind::String:
+        case TypeKind::Unit:
+        case TypeKind::Unknown:
+        case TypeKind::Void:
+        case TypeKind::Bytes:
+        case TypeKind::F32Array:
+        case TypeKind::U32Array: break;
+        case TypeKind::Reference: shape.name = text(); break;
         case TypeKind::Signed:
         case TypeKind::Unsigned:
         case TypeKind::Float:
@@ -90,8 +123,12 @@ public:
             break;
         case TypeKind::Optional:
         case TypeKind::Sequence:
+        case TypeKind::Map:
+        case TypeKind::Promise:
+        case TypeKind::UndefinedOptional:
             shape.children.push_back(type(depth + 1));
-            if (shape.kind == TypeKind::Optional && shape.children[0].kind == TypeKind::Optional)
+            if (shape.kind == TypeKind::Optional && (shape.children[0].kind == TypeKind::Optional ||
+                                                     shape.children[0].kind == TypeKind::Unit))
                 fail("nested nullable types are unsupported");
             break;
         case TypeKind::Record: {
@@ -136,26 +173,59 @@ public:
         return shape;
     }
 };
-auto decode_types(std::span<const std::uint8_t> bytes)
-    -> std::expected<std::vector<FunctionShape>, std::string> {
-    TypeReader                       reader(bytes);
-    std::vector<FunctionShape>       functions;
-    std::set<std::string>            identities;
-    std::map<std::string, TypeShape> definitions;
-    auto                             check = [&](auto&& self, const TypeShape& type) -> bool {
-        if (! type.name.empty()) {
-            auto [entry, inserted] = definitions.emplace(type.name, type);
-            if (! inserted && entry->second != type) return false;
-        }
-        for (const auto& child : type.children)
-            if (! self(self, child)) return false;
-        return true;
-    };
+auto direct_type(protocol::AbiType abi) -> TypeShape {
+    using A = protocol::AbiType;
+    TypeShape result;
+    switch (abi) {
+    case A::Void: result.kind = TypeKind::Void; break;
+    case A::Bool: result.kind = TypeKind::Boolean; break;
+    case A::I32:
+        result.kind = TypeKind::Signed;
+        result.bits = 32;
+        break;
+    case A::U32:
+        result.kind = TypeKind::Unsigned;
+        result.bits = 32;
+        break;
+    case A::F32:
+        result.kind = TypeKind::Float;
+        result.bits = 32;
+        break;
+    case A::F64:
+        result.kind = TypeKind::Float;
+        result.bits = 64;
+        break;
+    case A::String: result.kind = TypeKind::String; break;
+    case A::NullableString:
+        result.kind = TypeKind::UndefinedOptional;
+        result.children.push_back(direct_type(A::String));
+        break;
+    case A::JsValue: result.kind = TypeKind::Unknown; break;
+    case A::Promise:
+        result.kind = TypeKind::Promise;
+        result.children.push_back(direct_type(A::JsValue));
+        break;
+    case A::F32Slice: result.kind = TypeKind::F32Array; break;
+    case A::U32Slice: result.kind = TypeKind::U32Array; break;
+    default: result.kind = TypeKind::Bytes; break;
+    }
+    return result;
+}
+struct NodeSpec {
+    TypeShape                shape;
+    std::string              domain;
+    std::vector<std::string> children;
+    bool                     operator==(const NodeSpec&) const = default;
+};
+auto decode_types(std::span<const std::uint8_t> bytes, std::span<const DirectFunction> direct)
+    -> std::expected<TypeGraph, std::string> {
+    TypeReader                 reader(bytes);
+    std::vector<FunctionShape> functions;
+    std::set<std::string>      described;
     while (reader.remaining() && reader.good()) {
         if (functions.size() == protocol::MAX_TYPE_RECORDS)
             return std::unexpected("too many typed bindings");
-        auto magic = reader.number(4);
-        if (magic != protocol::TYPE_MAGIC)
+        if (reader.number(4) != protocol::TYPE_MAGIC)
             return std::unexpected("unsupported type description magic/version");
         auto length = reader.number(4);
         if (length > protocol::MAX_TYPE_RECORD_SIZE)
@@ -164,22 +234,136 @@ auto decode_types(std::span<const std::uint8_t> bytes)
         if (! reader.good()) break;
         FunctionShape function;
         function.identity = item.text();
+        function.domain   = item.text();
         auto count        = item.number(2);
         function.result   = item.type();
         for (unsigned i = 0; i < count && item.good(); ++i)
             function.arguments.push_back(item.type());
         if (! item.good()) return std::unexpected(item.error());
         if (item.remaining()) return std::unexpected("trailing type description bytes");
-        if (! identities.insert(function.identity).second)
-            return std::unexpected("duplicate typed binding identity");
-        if (! check(check, function.result))
-            return std::unexpected("conflicting named type descriptions");
-        for (const auto& argument : function.arguments)
-            if (! check(check, argument))
-                return std::unexpected("conflicting named type descriptions");
+        if (! described.insert(function.identity).second)
+            return std::unexpected("duplicate typed binding identity: " + function.identity);
         functions.push_back(std::move(function));
     }
     if (! reader.good()) return std::unexpected(reader.error());
-    return functions;
+    for (const auto& value : direct) {
+        if (described.contains(value.identity)) continue;
+        FunctionShape function { .identity = value.identity,
+                                 .domain   = "wasmto",
+                                 .result   = direct_type(value.result) };
+        if ((value.flags & protocol::Optional) &&
+            value.result != protocol::AbiType::NullableString) {
+            TypeShape outer { .kind = TypeKind::UndefinedOptional };
+            outer.children.push_back(std::move(function.result));
+            function.result = std::move(outer);
+        }
+        for (auto arg : value.arguments) function.arguments.push_back(direct_type(arg));
+        functions.push_back(std::move(function));
+    }
+    std::ranges::sort(functions, {}, &FunctionShape::identity);
+    for (std::size_t i = 1; i < functions.size(); ++i)
+        if (functions[i - 1].identity == functions[i].identity)
+            return std::unexpected("duplicate function root");
+    std::map<std::string, NodeSpec> nodes;
+    std::string                     error;
+    auto                            piece = [](std::string_view text) {
+        return std::to_string(text.size()) + ":" + std::string(text);
+    };
+    auto insert =
+        [&](auto&& self, const TypeShape& shape, const std::string& domain) -> std::string {
+        if (! error.empty()) return {};
+        bool named = shape.kind == TypeKind::Record || shape.kind == TypeKind::Enum ||
+                     shape.kind == TypeKind::Reference;
+        auto key   = named ? "N" + piece(domain) + piece(shape.name)
+                           : "S" + std::to_string(static_cast<unsigned>(shape.kind)) + ":" +
+                                 std::to_string(shape.bits);
+        if (shape.kind == TypeKind::Reference) return key;
+        NodeSpec node { .shape = shape, .domain = named ? domain : "" };
+        node.shape.children.clear();
+        for (const auto& child : shape.children) node.children.push_back(self(self, child, domain));
+        if (! named)
+            for (const auto& child : node.children) key += piece(child);
+        if (nodes.size() >= protocol::MAX_TYPE_NODES && ! nodes.contains(key)) {
+            error = "type graph exceeds node limit";
+            return {};
+        }
+        auto [it, added] = nodes.emplace(key, node);
+        if (! added && it->second != node)
+            error = "conflicting type definition: " + domain + "::" + shape.name;
+        return key;
+    };
+    struct Roots {
+        std::string              result;
+        std::vector<std::string> args;
+    };
+    std::vector<Roots> roots;
+    for (const auto& function : functions) {
+        Roots value { .result = insert(insert, function.result, function.domain) };
+        for (const auto& arg : function.arguments)
+            value.args.push_back(insert(insert, arg, function.domain));
+        roots.push_back(std::move(value));
+    }
+    if (! error.empty()) return std::unexpected(error);
+    std::map<std::string, unsigned> state, height;
+    auto visit = [&](auto&& self, const std::string& key, unsigned depth) -> bool {
+        auto node = nodes.find(key);
+        if (node == nodes.end()) {
+            error = "missing type reference: " + key;
+            return false;
+        }
+        if (state[key] == 1) {
+            error = "recursive type reference is unsupported: " + node->second.domain +
+                    "::" + node->second.shape.name;
+            return false;
+        }
+        if (state[key] == 2) {
+            if (depth + height[key] >= protocol::MAX_TYPE_DEPTH) {
+                error = "type graph exceeds reference depth limit";
+                return false;
+            }
+            return true;
+        }
+        if (depth >= protocol::MAX_TYPE_DEPTH) {
+            error = "type graph exceeds reference depth limit";
+            return false;
+        }
+        state[key] = 1;
+        for (const auto& child : node->second.children)
+            if (! self(self, child, depth + 1)) return false;
+        for (const auto& child : node->second.children)
+            height[key] = std::max(height[key], 1 + height[child]);
+        state[key] = 2;
+        return true;
+    };
+    for (const auto& value : roots) {
+        if (! visit(visit, value.result, 0)) return std::unexpected(error);
+        for (const auto& arg : value.args)
+            if (! visit(visit, arg, 0)) return std::unexpected(error);
+    }
+    TypeGraph                      graph;
+    std::map<std::string, TypeRef> refs;
+    for (const auto& [key, node] : nodes)
+        if (state[key] == 2) refs[key] = refs.size();
+    for (const auto& [key, ref] : refs) {
+        const auto&    node  = nodes.at(key);
+        const auto&    shape = node.shape;
+        TypeDescriptor type { .kind           = shape.kind,
+                              .bits           = shape.bits,
+                              .domain         = node.domain,
+                              .name           = shape.name,
+                              .ignore_unknown = shape.ignore_unknown,
+                              .fields         = shape.fields,
+                              .variants       = shape.variants };
+        for (const auto& child : node.children) type.children.push_back(refs.at(child));
+        graph.types.push_back(std::move(type));
+    }
+    for (std::size_t i = 0; i < functions.size(); ++i) {
+        FunctionType function { .identity  = functions[i].identity,
+                                .result    = refs.at(roots[i].result),
+                                .described = described.contains(functions[i].identity) };
+        for (const auto& arg : roots[i].args) function.arguments.push_back(refs.at(arg));
+        graph.functions.push_back(std::move(function));
+    }
+    return graph;
 }
 } // namespace wasmto::metadata
