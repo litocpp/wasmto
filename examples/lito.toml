@@ -10,10 +10,10 @@ authors = ["hypengw <hypengwip@gmail.com>"]
 [workspace.dependencies]
 rstd-std = "0.1.19"
 linoise = "0.1.0"
-wasmto = { path = "../src/runtime" }
-wasmto-plugin = { path = "../src/host/plugin" }
-wasmto-bindgen = { path = "../src/host/bindgen" }
-wasmto-web = { path = "../src/web" }
+wasmto = "0.1.0"
+wasmto-plugin = "0.1.0"
+wasmto-bindgen = "0.1.0"
+wasmto-web = "0.1.0"
 
 [profile.base]
 exceptions = false

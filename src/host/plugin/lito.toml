@@ -12,4 +12,4 @@ attributes = ["wasmto::bindgen", "wasmto::object", "wasmto::method"]
 sources = ["src/lib.cppm", "src/plugin.cpp", "src/function.cpp", "src/object.cpp"]
 
 [dependencies]
-wasmto-metadata = { workspace = true }
+wasmto-bindgen = { workspace = true }

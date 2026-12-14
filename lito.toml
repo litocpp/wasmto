@@ -1,14 +1,10 @@
 [workspace]
 name = "wasmto"
 members = [
-  "src/host/metadata",
   "src/protocol",
   "src/runtime",
-  "src/serde",
-  "src/serde-json",
   "src/host/plugin",
   "src/host/bindgen",
-  "src/futures",
   "src/web",
   "src/host/webidl",
 ]
@@ -24,13 +20,10 @@ rstd-std = "0.1.19"
 rstd-nostd = "0.1.19"
 rstd-serde = "0.1.19"
 rstd-json = "0.1.19"
-wasmto-protocol = { path = "src/protocol" }
-wasmto-metadata = { path = "src/host/metadata" }
-wasmto-plugin = { path = "src/host/plugin" }
-wasmto-bindgen = { path = "src/host/bindgen" }
-wasmto = { path = "src/runtime" }
-wasmto-futures = { path = "src/futures" }
-wasmto-web = { path = "src/web" }
+wasmto-protocol = "0.1.0"
+wasmto-plugin = "0.1.0"
+wasmto-bindgen = "0.1.0"
+wasmto = "0.1.0"
 
 [profile.base]
 exceptions = false
