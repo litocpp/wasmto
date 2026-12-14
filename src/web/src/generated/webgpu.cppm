@@ -874,145 +874,145 @@ class GPUColorWrite;
 struct GPUColorWriteTag;
 namespace webgpu_abi {
 #if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("requestAdapter"))]]
+[[wasmto::bindgen(import, method, js_name("requestAdapter"))]]
 auto webgpu_gpu_request_adapter(JsValue receiver,JsValue options)->Result<Promise<JsValue>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getPreferredCanvasFormat"))]]
+[[wasmto::bindgen(import, method, js_name("getPreferredCanvasFormat"))]]
 auto webgpu_gpu_get_preferred_canvas_format(JsValue receiver)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("requestDevice"))]]
+[[wasmto::bindgen(import, method, js_name("requestDevice"))]]
 auto webgpu_gpu_adapter_request_device(JsValue receiver,JsValue descriptor)->Result<Promise<JsValue>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("features"))]]
+[[wasmto::bindgen(import, method, getter, js_name("features"))]]
 auto webgpu_gpu_adapter_features(JsValue receiver)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("limits"))]]
+[[wasmto::bindgen(import, method, getter, js_name("limits"))]]
 auto webgpu_gpu_adapter_limits(JsValue receiver)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("has"))]]
+[[wasmto::bindgen(import, method, js_name("has"))]]
 auto webgpu_gpu_supported_features_has(JsValue receiver,ref<str> value)->Result<bool,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("size"))]]
+[[wasmto::bindgen(import, method, getter, js_name("size"))]]
 auto webgpu_gpu_supported_features_size(JsValue receiver)->Result<u32,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("maxTextureDimension2D"))]]
+[[wasmto::bindgen(import, method, getter, js_name("maxTextureDimension2D"))]]
 auto webgpu_gpu_supported_limits_max_texture_dimension2d(JsValue receiver)->Result<u32,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("maxBufferSize"))]]
+[[wasmto::bindgen(import, method, getter, js_name("maxBufferSize"))]]
 auto webgpu_gpu_supported_limits_max_buffer_size(JsValue receiver)->Result<f64,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("maxStorageBufferBindingSize"))]]
+[[wasmto::bindgen(import, method, getter, js_name("maxStorageBufferBindingSize"))]]
 auto webgpu_gpu_supported_limits_max_storage_buffer_binding_size(JsValue receiver)->Result<f64,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("maxComputeWorkgroupsPerDimension"))]]
+[[wasmto::bindgen(import, method, getter, js_name("maxComputeWorkgroupsPerDimension"))]]
 auto webgpu_gpu_supported_limits_max_compute_workgroups_per_dimension(JsValue receiver)->Result<u32,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("queue"))]]
+[[wasmto::bindgen(import, method, getter, js_name("queue"))]]
 auto webgpu_gpu_device_queue(JsValue receiver)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("createBuffer"))]]
+[[wasmto::bindgen(import, method, js_name("createBuffer"))]]
 auto webgpu_gpu_device_create_buffer(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("createShaderModule"))]]
+[[wasmto::bindgen(import, method, js_name("createShaderModule"))]]
 auto webgpu_gpu_device_create_shader_module(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("createRenderPipeline"))]]
+[[wasmto::bindgen(import, method, js_name("createRenderPipeline"))]]
 auto webgpu_gpu_device_create_render_pipeline(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("createComputePipeline"))]]
+[[wasmto::bindgen(import, method, js_name("createComputePipeline"))]]
 auto webgpu_gpu_device_create_compute_pipeline(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("createRenderPipelineAsync"))]]
+[[wasmto::bindgen(import, method, js_name("createRenderPipelineAsync"))]]
 auto webgpu_gpu_device_create_render_pipeline_async(JsValue receiver,JsValue descriptor)->Result<Promise<JsValue>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("createComputePipelineAsync"))]]
+[[wasmto::bindgen(import, method, js_name("createComputePipelineAsync"))]]
 auto webgpu_gpu_device_create_compute_pipeline_async(JsValue receiver,JsValue descriptor)->Result<Promise<JsValue>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("createBindGroup"))]]
+[[wasmto::bindgen(import, method, js_name("createBindGroup"))]]
 auto webgpu_gpu_device_create_bind_group(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("createCommandEncoder"))]]
+[[wasmto::bindgen(import, method, js_name("createCommandEncoder"))]]
 auto webgpu_gpu_device_create_command_encoder(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("destroy"))]]
+[[wasmto::bindgen(import, method, js_name("destroy"))]]
 auto webgpu_gpu_device_destroy(JsValue receiver)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("pushErrorScope"))]]
+[[wasmto::bindgen(import, method, js_name("pushErrorScope"))]]
 auto webgpu_gpu_device_push_error_scope(JsValue receiver,JsValue filter)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("popErrorScope"))]]
+[[wasmto::bindgen(import, method, js_name("popErrorScope"))]]
 auto webgpu_gpu_device_pop_error_scope(JsValue receiver)->Result<Promise<JsValue>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("lost"))]]
+[[wasmto::bindgen(import, method, getter, js_name("lost"))]]
 auto webgpu_gpu_device_lost(JsValue receiver)->Result<Promise<JsValue>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getCompilationInfo"))]]
+[[wasmto::bindgen(import, method, js_name("getCompilationInfo"))]]
 auto webgpu_gpu_shader_module_get_compilation_info(JsValue receiver)->Result<Promise<JsValue>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("messages"))]]
+[[wasmto::bindgen(import, method, getter, js_name("messages"))]]
 auto webgpu_gpu_compilation_info_messages(JsValue receiver)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("message"))]]
+[[wasmto::bindgen(import, method, getter, js_name("message"))]]
 auto webgpu_gpu_compilation_message_message(JsValue receiver)->Result<String,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("type"))]]
+[[wasmto::bindgen(import, method, getter, js_name("type"))]]
 auto webgpu_gpu_compilation_message_type(JsValue receiver)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("lineNum"))]]
+[[wasmto::bindgen(import, method, getter, js_name("lineNum"))]]
 auto webgpu_gpu_compilation_message_line_num(JsValue receiver)->Result<f64,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("linePos"))]]
+[[wasmto::bindgen(import, method, getter, js_name("linePos"))]]
 auto webgpu_gpu_compilation_message_line_pos(JsValue receiver)->Result<f64,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("offset"))]]
+[[wasmto::bindgen(import, method, getter, js_name("offset"))]]
 auto webgpu_gpu_compilation_message_offset(JsValue receiver)->Result<f64,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("length"))]]
+[[wasmto::bindgen(import, method, getter, js_name("length"))]]
 auto webgpu_gpu_compilation_message_length(JsValue receiver)->Result<f64,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getBindGroupLayout"))]]
+[[wasmto::bindgen(import, method, js_name("getBindGroupLayout"))]]
 auto webgpu_gpu_render_pipeline_get_bind_group_layout(JsValue receiver,u32 index)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getBindGroupLayout"))]]
+[[wasmto::bindgen(import, method, js_name("getBindGroupLayout"))]]
 auto webgpu_gpu_compute_pipeline_get_bind_group_layout(JsValue receiver,u32 index)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("configure"))]]
+[[wasmto::bindgen(import, method, js_name("configure"))]]
 auto webgpu_gpu_canvas_context_configure(JsValue receiver,JsValue configuration)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("unconfigure"))]]
+[[wasmto::bindgen(import, method, js_name("unconfigure"))]]
 auto webgpu_gpu_canvas_context_unconfigure(JsValue receiver)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getCurrentTexture"))]]
+[[wasmto::bindgen(import, method, js_name("getCurrentTexture"))]]
 auto webgpu_gpu_canvas_context_get_current_texture(JsValue receiver)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("createView"))]]
+[[wasmto::bindgen(import, method, js_name("createView"))]]
 auto webgpu_gpu_texture_create_view(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("width"))]]
+[[wasmto::bindgen(import, method, getter, js_name("width"))]]
 auto webgpu_gpu_texture_width(JsValue receiver)->Result<u32,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("height"))]]
+[[wasmto::bindgen(import, method, getter, js_name("height"))]]
 auto webgpu_gpu_texture_height(JsValue receiver)->Result<u32,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("format"))]]
+[[wasmto::bindgen(import, method, getter, js_name("format"))]]
 auto webgpu_gpu_texture_format(JsValue receiver)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("destroy"))]]
+[[wasmto::bindgen(import, method, js_name("destroy"))]]
 auto webgpu_gpu_texture_destroy(JsValue receiver)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("size"))]]
+[[wasmto::bindgen(import, method, getter, js_name("size"))]]
 auto webgpu_gpu_buffer_size(JsValue receiver)->Result<f64,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("usage"))]]
+[[wasmto::bindgen(import, method, getter, js_name("usage"))]]
 auto webgpu_gpu_buffer_usage(JsValue receiver)->Result<u32,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("mapState"))]]
+[[wasmto::bindgen(import, method, getter, js_name("mapState"))]]
 auto webgpu_gpu_buffer_map_state(JsValue receiver)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("mapAsync"))]]
+[[wasmto::bindgen(import, method, js_name("mapAsync"))]]
 auto webgpu_gpu_buffer_map_async(JsValue receiver,u32 mode,f64 offset,JsValue size)->Result<Promise<JsValue>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getMappedRange"))]]
+[[wasmto::bindgen(import, method, js_name("getMappedRange"))]]
 auto webgpu_gpu_buffer_get_mapped_range(JsValue receiver,f64 offset,JsValue size)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("unmap"))]]
+[[wasmto::bindgen(import, method, js_name("unmap"))]]
 auto webgpu_gpu_buffer_unmap(JsValue receiver)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("destroy"))]]
+[[wasmto::bindgen(import, method, js_name("destroy"))]]
 auto webgpu_gpu_buffer_destroy(JsValue receiver)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("submit"))]]
+[[wasmto::bindgen(import, method, js_name("submit"))]]
 auto webgpu_gpu_queue_submit(JsValue receiver,JsValue commandBuffers)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("onSubmittedWorkDone"))]]
+[[wasmto::bindgen(import, method, js_name("onSubmittedWorkDone"))]]
 auto webgpu_gpu_queue_on_submitted_work_done(JsValue receiver)->Result<Promise<JsValue>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("writeBuffer"))]]
+[[wasmto::bindgen(import, method, js_name("writeBuffer"))]]
 auto webgpu_gpu_queue_write_buffer_bytes(JsValue receiver,JsValue buffer,f64 bufferOffset,wasmto::BorrowedBytes data,f64 dataOffset,JsValue size)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("writeBuffer"))]]
+[[wasmto::bindgen(import, method, js_name("writeBuffer"))]]
 auto webgpu_gpu_queue_write_buffer_f32(JsValue receiver,JsValue buffer,f64 bufferOffset,slice<f32> data,f64 dataOffset,JsValue size)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("writeBuffer"))]]
+[[wasmto::bindgen(import, method, js_name("writeBuffer"))]]
 auto webgpu_gpu_queue_write_buffer_u32(JsValue receiver,JsValue buffer,f64 bufferOffset,slice<u32> data,f64 dataOffset,JsValue size)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("beginRenderPass"))]]
+[[wasmto::bindgen(import, method, js_name("beginRenderPass"))]]
 auto webgpu_gpu_command_encoder_begin_render_pass(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("beginComputePass"))]]
+[[wasmto::bindgen(import, method, js_name("beginComputePass"))]]
 auto webgpu_gpu_command_encoder_begin_compute_pass(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("copyBufferToBuffer"))]]
+[[wasmto::bindgen(import, method, js_name("copyBufferToBuffer"))]]
 auto webgpu_gpu_command_encoder_copy_buffer_to_buffer(JsValue receiver,JsValue source,f64 sourceOffset,JsValue destination,f64 destinationOffset,JsValue size)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("finish"))]]
+[[wasmto::bindgen(import, method, js_name("finish"))]]
 auto webgpu_gpu_command_encoder_finish(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("setPipeline"))]]
+[[wasmto::bindgen(import, method, js_name("setPipeline"))]]
 auto webgpu_gpu_render_pass_encoder_set_pipeline(JsValue receiver,JsValue pipeline)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("setBindGroup"))]]
+[[wasmto::bindgen(import, method, js_name("setBindGroup"))]]
 auto webgpu_gpu_render_pass_encoder_set_bind_group(JsValue receiver,u32 index,JsValue bindGroup,JsValue dynamicOffsets)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("setVertexBuffer"))]]
+[[wasmto::bindgen(import, method, js_name("setVertexBuffer"))]]
 auto webgpu_gpu_render_pass_encoder_set_vertex_buffer(JsValue receiver,u32 slot,JsValue buffer,f64 offset,JsValue size)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("draw"))]]
+[[wasmto::bindgen(import, method, js_name("draw"))]]
 auto webgpu_gpu_render_pass_encoder_draw(JsValue receiver,u32 vertexCount,u32 instanceCount,u32 firstVertex,u32 firstInstance)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("end"))]]
+[[wasmto::bindgen(import, method, js_name("end"))]]
 auto webgpu_gpu_render_pass_encoder_end(JsValue receiver)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("setPipeline"))]]
+[[wasmto::bindgen(import, method, js_name("setPipeline"))]]
 auto webgpu_gpu_compute_pass_encoder_set_pipeline(JsValue receiver,JsValue pipeline)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("setBindGroup"))]]
+[[wasmto::bindgen(import, method, js_name("setBindGroup"))]]
 auto webgpu_gpu_compute_pass_encoder_set_bind_group(JsValue receiver,u32 index,JsValue bindGroup,JsValue dynamicOffsets)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("dispatchWorkgroups"))]]
+[[wasmto::bindgen(import, method, js_name("dispatchWorkgroups"))]]
 auto webgpu_gpu_compute_pass_encoder_dispatch_workgroups(JsValue receiver,u32 workgroupCountX,u32 workgroupCountY,u32 workgroupCountZ)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("end"))]]
+[[wasmto::bindgen(import, method, js_name("end"))]]
 auto webgpu_gpu_compute_pass_encoder_end(JsValue receiver)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("message"))]]
+[[wasmto::bindgen(import, method, getter, js_name("message"))]]
 auto webgpu_gpu_error_message(JsValue receiver)->Result<String,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("reason"))]]
+[[wasmto::bindgen(import, method, getter, js_name("reason"))]]
 auto webgpu_gpu_device_lost_info_reason(JsValue receiver)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("message"))]]
+[[wasmto::bindgen(import, method, getter, js_name("message"))]]
 auto webgpu_gpu_device_lost_info_message(JsValue receiver)->Result<String,JsError>;
 #endif
 }

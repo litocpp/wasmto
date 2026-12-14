@@ -50,45 +50,45 @@ class FileSystemSyncAccessHandle;
 struct FileSystemSyncAccessHandleTag;
 namespace filesystem_abi {
 #if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getDirectory"))]]
+[[wasmto::bindgen(import, method, js_name("getDirectory"))]]
 auto filesystem_storage_manager_get_directory(JsValue receiver)->Promise<JsValue>;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("kind"))]]
+[[wasmto::bindgen(import, method, getter, js_name("kind"))]]
 auto filesystem_file_system_handle_kind(JsValue receiver)->String;
-[[pmacro::attr("wasmto::bindgen", import, method, getter, js_name("name"))]]
+[[wasmto::bindgen(import, method, getter, js_name("name"))]]
 auto filesystem_file_system_handle_name(JsValue receiver)->String;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getFile"))]]
+[[wasmto::bindgen(import, method, js_name("getFile"))]]
 auto filesystem_file_system_file_handle_get_file(JsValue receiver)->Promise<JsValue>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("createWritable"))]]
+[[wasmto::bindgen(import, method, js_name("createWritable"))]]
 auto filesystem_file_system_file_handle_create_writable(JsValue receiver,JsValue options)->Promise<JsValue>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("createSyncAccessHandle"))]]
+[[wasmto::bindgen(import, method, js_name("createSyncAccessHandle"))]]
 auto filesystem_file_system_file_handle_create_sync_access_handle(JsValue receiver)->Promise<JsValue>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getFileHandle"))]]
+[[wasmto::bindgen(import, method, js_name("getFileHandle"))]]
 auto filesystem_file_system_directory_handle_get_file_handle(JsValue receiver,ref<str> name,JsValue options)->Promise<JsValue>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getDirectoryHandle"))]]
+[[wasmto::bindgen(import, method, js_name("getDirectoryHandle"))]]
 auto filesystem_file_system_directory_handle_get_directory_handle(JsValue receiver,ref<str> name,JsValue options)->Promise<JsValue>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("removeEntry"))]]
+[[wasmto::bindgen(import, method, js_name("removeEntry"))]]
 auto filesystem_file_system_directory_handle_remove_entry(JsValue receiver,ref<str> name,JsValue options)->Promise<JsValue>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("entries"))]]
+[[wasmto::bindgen(import, method, js_name("entries"))]]
 auto filesystem_file_system_directory_handle_entries(JsValue receiver)->JsValue;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("write"))]]
+[[wasmto::bindgen(import, method, js_name("write"))]]
 auto filesystem_file_system_writable_file_stream_write(JsValue receiver,slice<byte> data)->Promise<JsValue>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("seek"))]]
+[[wasmto::bindgen(import, method, js_name("seek"))]]
 auto filesystem_file_system_writable_file_stream_seek(JsValue receiver,double position)->Promise<JsValue>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("truncate"))]]
+[[wasmto::bindgen(import, method, js_name("truncate"))]]
 auto filesystem_file_system_writable_file_stream_truncate(JsValue receiver,double size)->Promise<JsValue>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("close"))]]
+[[wasmto::bindgen(import, method, js_name("close"))]]
 auto filesystem_file_system_writable_file_stream_close(JsValue receiver)->Promise<JsValue>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("read"))]]
+[[wasmto::bindgen(import, method, js_name("read"))]]
 auto filesystem_file_system_sync_access_handle_read(JsValue receiver,mut_ref<byte[]> buffer,JsValue at)->u32;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("write"))]]
+[[wasmto::bindgen(import, method, js_name("write"))]]
 auto filesystem_file_system_sync_access_handle_write(JsValue receiver,slice<byte> buffer,JsValue at)->u32;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getSize"))]]
+[[wasmto::bindgen(import, method, js_name("getSize"))]]
 auto filesystem_file_system_sync_access_handle_get_size(JsValue receiver)->double;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("truncate"))]]
+[[wasmto::bindgen(import, method, js_name("truncate"))]]
 auto filesystem_file_system_sync_access_handle_truncate(JsValue receiver,double newSize)->void;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("flush"))]]
+[[wasmto::bindgen(import, method, js_name("flush"))]]
 auto filesystem_file_system_sync_access_handle_flush(JsValue receiver)->void;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("close"))]]
+[[wasmto::bindgen(import, method, js_name("close"))]]
 auto filesystem_file_system_sync_access_handle_close(JsValue receiver)->void;
 #endif
 }

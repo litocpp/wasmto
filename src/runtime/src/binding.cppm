@@ -394,7 +394,7 @@ consteval auto binding_description() {
     bytes.byte(S::flags);
     bytes.byte(0);
     bytes.word(sizeof...(Args));
-    bytes.long_text(protocol::Text("wasmto-macro@0.1.0"));
+    bytes.long_text(protocol::Text(protocol::BINDING_PRODUCER));
     bytes.long_text(Identity);
     bytes.long_text(Module);
     bytes.long_text(Namespace);

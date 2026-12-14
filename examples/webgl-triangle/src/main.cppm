@@ -291,25 +291,23 @@ void main() { pixel = vec4(vertex_color, 1.0); }
 };
 // The page owns renderer cleanup; bare Wasm has no process exit callbacks.
 auto renderer = rstd::mem::ManuallyDrop<Renderer>::make(Renderer {});
-[[pmacro::attr("wasmto::bindgen",
-               export_name("wasmto_triangle_initialize"),
-               js_name("initialize"))]]
+[[wasmto::bindgen(export_name("wasmto_triangle_initialize"), js_name("initialize"))]]
 auto initialize(JsValue context, ref<str> source) -> bool {
     return renderer->initialize(rstd::move(context), source);
 }
-[[pmacro::attr("wasmto::bindgen", export_name("wasmto_triangle_draw"), js_name("draw"))]]
+[[wasmto::bindgen(export_name("wasmto_triangle_draw"), js_name("draw"))]]
 auto draw(f64 time, u32 width, u32 height) -> bool {
     return renderer->draw(time, width, height);
 }
-[[pmacro::attr("wasmto::bindgen", export_name("wasmto_triangle_pixels"), js_name("pixels"))]]
+[[wasmto::bindgen(export_name("wasmto_triangle_pixels"), js_name("pixels"))]]
 auto pixels() -> Vec<byte> {
     return renderer->pixels();
 }
-[[pmacro::attr("wasmto::bindgen", export_name("wasmto_triangle_error"), js_name("errorMessage"))]]
+[[wasmto::bindgen(export_name("wasmto_triangle_error"), js_name("errorMessage"))]]
 auto error() -> String {
     return renderer->error();
 }
-[[pmacro::attr("wasmto::bindgen", export_name("wasmto_triangle_destroy"), js_name("destroy"))]]
+[[wasmto::bindgen(export_name("wasmto_triangle_destroy"), js_name("destroy"))]]
 void destroy(bool lost) {
     renderer->destroy(lost);
 }

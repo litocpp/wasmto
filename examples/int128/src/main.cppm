@@ -63,17 +63,17 @@ auto into_js(Result<String, JsError> result) -> JsValue {
     return JsValue::string(result->as_str());
 }
 
-[[pmacro::attr("wasmto::bindgen", export_name("u128_calculate"), js_name("unsigned"))]]
+[[wasmto::bindgen(export_name("u128_calculate"), js_name("unsigned"))]]
 auto calculate_unsigned(ref<str> left, ref<str> right, ref<str> operation) -> JsValue {
     return into_js(unsigned_result(left, right, operation));
 }
 
-[[pmacro::attr("wasmto::bindgen", export_name("i128_calculate"), js_name("signed"))]]
+[[wasmto::bindgen(export_name("i128_calculate"), js_name("signed"))]]
 auto calculate_signed(ref<str> left, ref<str> right, ref<str> operation) -> JsValue {
     return into_js(signed_result(left, right, operation));
 }
 
-[[pmacro::attr("wasmto::bindgen", export_name("i128_format"), js_name("format"))]]
+[[wasmto::bindgen(export_name("i128_format"), js_name("format"))]]
 auto format_signed(ref<str> text) -> JsValue {
     return into_js(format_result(text));
 }

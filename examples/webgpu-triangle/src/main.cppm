@@ -197,9 +197,7 @@ struct VertexOutput { @builtin(position) position: vec4f, @location(0) color: ve
 [[clang::no_destroy]]
 Renderer renderer;
 
-[[pmacro::attr("wasmto::bindgen",
-               export_name("webgpu_request_adapter"),
-               js_name("requestAdapter"))]]
+[[wasmto::bindgen(export_name("webgpu_request_adapter"), js_name("requestAdapter"))]]
 auto request_adapter(JsValue value) -> Promise<Option<GPUAdapter>> {
     renderer.gpu = Some(GPU(rstd::move(value)));
     auto result  = renderer.gpu->request_adapter();
@@ -207,7 +205,7 @@ auto request_adapter(JsValue value) -> Promise<Option<GPUAdapter>> {
         return Promise<Option<GPUAdapter>>::rejected(rstd::move(result).unwrap_err());
     return rstd::move(result).unwrap();
 }
-[[pmacro::attr("wasmto::bindgen", export_name("webgpu_request_device"), js_name("requestDevice"))]]
+[[wasmto::bindgen(export_name("webgpu_request_device"), js_name("requestDevice"))]]
 auto request_device(JsValue value) -> Promise<GPUDevice> {
     renderer.adapter = Some(GPUAdapter(rstd::move(value)));
     auto limits      = renderer.adapter->limits();
@@ -219,47 +217,45 @@ auto request_device(JsValue value) -> Promise<GPUDevice> {
     if (result.is_err()) return Promise<GPUDevice>::rejected(rstd::move(result).unwrap_err());
     return rstd::move(result).unwrap();
 }
-[[pmacro::attr("wasmto::bindgen", export_name("webgpu_open_scope"), js_name("openScope"))]]
+[[wasmto::bindgen(export_name("webgpu_open_scope"), js_name("openScope"))]]
 auto open_scope(JsValue value) -> bool {
     return GPUDevice(rstd::move(value)).push_error_scope(GPUErrorFilter::Validation).is_ok();
 }
-[[pmacro::attr("wasmto::bindgen", export_name("webgpu_close_scope"), js_name("closeScope"))]]
+[[wasmto::bindgen(export_name("webgpu_close_scope"), js_name("closeScope"))]]
 auto close_scope(JsValue value) -> Promise<Option<GPUError>> {
     auto result = GPUDevice(rstd::move(value)).pop_error_scope();
     if (result.is_err())
         return Promise<Option<GPUError>>::rejected(rstd::move(result).unwrap_err());
     return rstd::move(result).unwrap();
 }
-[[pmacro::attr("wasmto::bindgen", export_name("webgpu_device_lost"), js_name("deviceLost"))]]
+[[wasmto::bindgen(export_name("webgpu_device_lost"), js_name("deviceLost"))]]
 auto device_lost(JsValue value) -> Promise<GPUDeviceLostInfo> {
     auto result = GPUDevice(rstd::move(value)).lost();
     if (result.is_err())
         return Promise<GPUDeviceLostInfo>::rejected(rstd::move(result).unwrap_err());
     return rstd::move(result).unwrap();
 }
-[[pmacro::attr("wasmto::bindgen", export_name("webgpu_initialize"), js_name("initialize"))]]
+[[wasmto::bindgen(export_name("webgpu_initialize"), js_name("initialize"))]]
 auto initialize(JsValue device, JsValue context) -> bool {
     return renderer.initialize(rstd::move(device), rstd::move(context));
 }
-[[pmacro::attr("wasmto::bindgen", export_name("webgpu_draw"), js_name("draw"))]]
+[[wasmto::bindgen(export_name("webgpu_draw"), js_name("draw"))]]
 auto draw(f64 time, u32 width, u32 height) -> bool {
     return renderer.draw(time, width, height);
 }
-[[pmacro::attr("wasmto::bindgen", export_name("webgpu_destroy"), js_name("destroy"))]]
+[[wasmto::bindgen(export_name("webgpu_destroy"), js_name("destroy"))]]
 void destroy(bool lost) {
     renderer.release(lost);
 }
-[[pmacro::attr("wasmto::bindgen", export_name("webgpu_destroy_device"), js_name("destroyDevice"))]]
+[[wasmto::bindgen(export_name("webgpu_destroy_device"), js_name("destroyDevice"))]]
 void destroy_device(JsValue value) {
     GPUDevice(rstd::move(value)).destroy();
 }
-[[pmacro::attr("wasmto::bindgen", export_name("webgpu_error_message"), js_name("errorMessage"))]]
+[[wasmto::bindgen(export_name("webgpu_error_message"), js_name("errorMessage"))]]
 auto error_message() -> String {
     return String::make(renderer.message.as_str());
 }
-[[pmacro::attr("wasmto::bindgen",
-               export_name("webgpu_maximum_dimension"),
-               js_name("maximumDimension"))]]
+[[wasmto::bindgen(export_name("webgpu_maximum_dimension"), js_name("maximumDimension"))]]
 auto maximum_dimension() -> u32 {
     return renderer.maximum_dimension;
 }

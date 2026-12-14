@@ -5,6 +5,9 @@ license.workspace = true
 authors.workspace = true
 standard = "c++23"
 
+[package.attribute-prefix]
+allow = ["wasmto-plugin"]
+
 [lib]
 name = "wasmto"
 module = "wasmto"
@@ -12,5 +15,5 @@ archive = "wasmto"
 
 [dependencies]
 rstd-std = { workspace = true, pub = true }
-wasmto-macro = { workspace = true }
+wasmto-plugin = { workspace = true }
 wasmto-protocol = { workspace = true, pub = true }

@@ -207,9 +207,7 @@ auto render_image(RenderSettings config) -> Vec<byte> {
     return result;
 }
 
-[[pmacro::attr("wasmto::bindgen",
-               export_name("wasmto_noise_sample_field"),
-               js_name("sampleField"))]]
+[[wasmto::bindgen(export_name("wasmto_noise_sample_field"), js_name("sampleField"))]]
 auto sample_field(u32 algorithm,
                   u32 seed,
                   u32 dimensions,
@@ -230,9 +228,7 @@ auto sample_field(u32 algorithm,
     return dimensions == 2_u32 ? source->sample2(x, y) : source->sample3(x, y, z);
 }
 
-[[pmacro::attr("wasmto::bindgen",
-               export_name("wasmto_noise_render_field"),
-               js_name("renderField"))]]
+[[wasmto::bindgen(export_name("wasmto_noise_render_field"), js_name("renderField"))]]
 auto render_field(u32 algorithm,
                   u32 seed,
                   u32 dimensions,
@@ -260,9 +256,7 @@ auto render_field(u32 algorithm,
           palette });
 }
 
-[[pmacro::attr("wasmto::bindgen",
-               export_name("wasmto_noise_sample_vector_field"),
-               js_name("sampleVectorField"))]]
+[[wasmto::bindgen(export_name("wasmto_noise_sample_vector_field"), js_name("sampleVectorField"))]]
 auto sample_vector_field(u32 kind,
                          u32 algorithm,
                          u32 seed,
@@ -293,9 +287,7 @@ auto sample_vector_field(u32 kind,
         .unwrap();
 }
 
-[[pmacro::attr("wasmto::bindgen",
-               export_name("wasmto_noise_render_vector_field"),
-               js_name("renderVectorField"))]]
+[[wasmto::bindgen(export_name("wasmto_noise_render_vector_field"), js_name("renderVectorField"))]]
 auto render_vector_field(u32 kind,
                          u32 algorithm,
                          u32 seed,
@@ -326,7 +318,7 @@ auto render_vector_field(u32 kind,
           range });
 }
 
-[[pmacro::attr("wasmto::bindgen", export_name("wasmto_noise_sample"), js_name("sampleNoise"))]]
+[[wasmto::bindgen(export_name("wasmto_noise_sample"), js_name("sampleNoise"))]]
 auto sample(u32 algorithm,
             u32 seed,
             u32 dimensions,
@@ -352,7 +344,7 @@ auto sample(u32 algorithm,
                         z);
 }
 
-[[pmacro::attr("wasmto::bindgen", export_name("wasmto_noise_render"), js_name("renderNoise"))]]
+[[wasmto::bindgen(export_name("wasmto_noise_render"), js_name("renderNoise"))]]
 auto render(u32 algorithm,
             u32 seed,
             u32 dimensions,

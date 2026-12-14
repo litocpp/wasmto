@@ -6,7 +6,7 @@ members = [
   "src/runtime",
   "src/serde",
   "src/serde-json",
-  "src/host/macro",
+  "src/host/plugin",
   "src/host/bindgen",
   "src/futures",
   "src/web",
@@ -25,7 +25,7 @@ rstd-serde = "0.1.19"
 rstd-json = "0.1.19"
 wasmto-protocol = { path = "src/protocol" }
 wasmto-metadata = { path = "src/host/metadata" }
-wasmto-macro = { path = "src/host/macro" }
+wasmto-plugin = { path = "src/host/plugin" }
 wasmto-bindgen = { path = "src/host/bindgen" }
 wasmto = { path = "src/runtime" }
 wasmto-futures = { path = "src/futures" }

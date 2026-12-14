@@ -11,7 +11,7 @@ authors = ["hypengw <hypengwip@gmail.com>"]
 rstd-std = "0.1.19"
 linoise = "0.1.0"
 wasmto = { path = "../src/runtime" }
-wasmto-macro = { path = "../src/host/macro" }
+wasmto-plugin = { path = "../src/host/plugin" }
 wasmto-bindgen = { path = "../src/host/bindgen" }
 wasmto-web = { path = "../src/web" }
 

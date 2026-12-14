@@ -5,6 +5,7 @@ export namespace wasmto::protocol
 inline constexpr unsigned SCHEMA_MAJOR           = 2;
 inline constexpr unsigned SCHEMA_MINOR           = 0;
 inline constexpr char     BINDING_SECTION_NAME[] = "wasmto_bindings";
+inline constexpr char     BINDING_PRODUCER[]     = "wasmto-plugin@0.1.0";
 enum class AbiType : unsigned char
 {
     Void,

@@ -9,7 +9,7 @@ using namespace rstd::literals;
 namespace wasmto::examples::image_filter
 {
 
-[[pmacro::attr("wasmto::bindgen", export_name("wasmto_image_grayscale"), js_name("grayscale"))]]
+[[wasmto::bindgen(export_name("wasmto_image_grayscale"), js_name("grayscale"))]]
 auto grayscale(slice<byte> rgba, u32 width, u32 height) -> Vec<byte> {
     const auto pixels = uint64_t(width.to_primitive()) * height.to_primitive();
     if (width == u32 {} || height == u32 {} || pixels > 16000000 ||

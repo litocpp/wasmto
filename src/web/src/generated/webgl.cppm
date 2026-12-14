@@ -27,73 +27,73 @@ class WebGL2RenderingContext;
 struct WebGL2RenderingContextTag;
 namespace webgl_abi {
 #if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("createShader"))]]
+[[wasmto::bindgen(import, method, js_name("createShader"))]]
 auto webgl_web_gl2_rendering_context_create_shader(JsValue receiver,u32 type)->Result<Option<JsValue>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("shaderSource"))]]
+[[wasmto::bindgen(import, method, js_name("shaderSource"))]]
 auto webgl_web_gl2_rendering_context_shader_source(JsValue receiver,JsValue shader,ref<str> source)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("compileShader"))]]
+[[wasmto::bindgen(import, method, js_name("compileShader"))]]
 auto webgl_web_gl2_rendering_context_compile_shader(JsValue receiver,JsValue shader)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getShaderParameter"))]]
+[[wasmto::bindgen(import, method, js_name("getShaderParameter"))]]
 auto webgl_web_gl2_rendering_context_get_shader_parameter(JsValue receiver,JsValue shader,u32 pname)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getShaderInfoLog"))]]
+[[wasmto::bindgen(import, method, js_name("getShaderInfoLog"))]]
 auto webgl_web_gl2_rendering_context_get_shader_info_log(JsValue receiver,JsValue shader)->Result<Option<String>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("deleteShader"))]]
+[[wasmto::bindgen(import, method, js_name("deleteShader"))]]
 auto webgl_web_gl2_rendering_context_delete_shader(JsValue receiver,JsValue shader)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("createProgram"))]]
+[[wasmto::bindgen(import, method, js_name("createProgram"))]]
 auto webgl_web_gl2_rendering_context_create_program(JsValue receiver)->Result<Option<JsValue>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("attachShader"))]]
+[[wasmto::bindgen(import, method, js_name("attachShader"))]]
 auto webgl_web_gl2_rendering_context_attach_shader(JsValue receiver,JsValue program,JsValue shader)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("linkProgram"))]]
+[[wasmto::bindgen(import, method, js_name("linkProgram"))]]
 auto webgl_web_gl2_rendering_context_link_program(JsValue receiver,JsValue program)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getProgramParameter"))]]
+[[wasmto::bindgen(import, method, js_name("getProgramParameter"))]]
 auto webgl_web_gl2_rendering_context_get_program_parameter(JsValue receiver,JsValue program,u32 pname)->Result<JsValue,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getProgramInfoLog"))]]
+[[wasmto::bindgen(import, method, js_name("getProgramInfoLog"))]]
 auto webgl_web_gl2_rendering_context_get_program_info_log(JsValue receiver,JsValue program)->Result<Option<String>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("useProgram"))]]
+[[wasmto::bindgen(import, method, js_name("useProgram"))]]
 auto webgl_web_gl2_rendering_context_use_program(JsValue receiver,JsValue program)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("deleteProgram"))]]
+[[wasmto::bindgen(import, method, js_name("deleteProgram"))]]
 auto webgl_web_gl2_rendering_context_delete_program(JsValue receiver,JsValue program)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("createBuffer"))]]
+[[wasmto::bindgen(import, method, js_name("createBuffer"))]]
 auto webgl_web_gl2_rendering_context_create_buffer(JsValue receiver)->Result<Option<JsValue>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("bindBuffer"))]]
+[[wasmto::bindgen(import, method, js_name("bindBuffer"))]]
 auto webgl_web_gl2_rendering_context_bind_buffer(JsValue receiver,u32 target,JsValue buffer)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("bufferData"))]]
+[[wasmto::bindgen(import, method, js_name("bufferData"))]]
 auto webgl_web_gl2_rendering_context_buffer_data_f32(JsValue receiver,u32 target,slice<f32> srcData,u32 usage)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("bufferData"))]]
+[[wasmto::bindgen(import, method, js_name("bufferData"))]]
 auto webgl_web_gl2_rendering_context_buffer_data_u32(JsValue receiver,u32 target,slice<u32> srcData,u32 usage)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("bufferData"))]]
+[[wasmto::bindgen(import, method, js_name("bufferData"))]]
 auto webgl_web_gl2_rendering_context_buffer_data_bytes(JsValue receiver,u32 target,wasmto::BorrowedBytes srcData,u32 usage)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("deleteBuffer"))]]
+[[wasmto::bindgen(import, method, js_name("deleteBuffer"))]]
 auto webgl_web_gl2_rendering_context_delete_buffer(JsValue receiver,JsValue buffer)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("createVertexArray"))]]
+[[wasmto::bindgen(import, method, js_name("createVertexArray"))]]
 auto webgl_web_gl2_rendering_context_create_vertex_array(JsValue receiver)->Result<Option<JsValue>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("bindVertexArray"))]]
+[[wasmto::bindgen(import, method, js_name("bindVertexArray"))]]
 auto webgl_web_gl2_rendering_context_bind_vertex_array(JsValue receiver,JsValue array)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("deleteVertexArray"))]]
+[[wasmto::bindgen(import, method, js_name("deleteVertexArray"))]]
 auto webgl_web_gl2_rendering_context_delete_vertex_array(JsValue receiver,JsValue vertexArray)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getAttribLocation"))]]
+[[wasmto::bindgen(import, method, js_name("getAttribLocation"))]]
 auto webgl_web_gl2_rendering_context_get_attrib_location(JsValue receiver,JsValue program,ref<str> name)->Result<i32,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("enableVertexAttribArray"))]]
+[[wasmto::bindgen(import, method, js_name("enableVertexAttribArray"))]]
 auto webgl_web_gl2_rendering_context_enable_vertex_attrib_array(JsValue receiver,u32 index)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("vertexAttribPointer"))]]
+[[wasmto::bindgen(import, method, js_name("vertexAttribPointer"))]]
 auto webgl_web_gl2_rendering_context_vertex_attrib_pointer(JsValue receiver,u32 index,i32 size,u32 type,bool normalized,i32 stride,f64 offset)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getUniformLocation"))]]
+[[wasmto::bindgen(import, method, js_name("getUniformLocation"))]]
 auto webgl_web_gl2_rendering_context_get_uniform_location(JsValue receiver,JsValue program,ref<str> name)->Result<Option<JsValue>,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("uniformMatrix4fv"))]]
+[[wasmto::bindgen(import, method, js_name("uniformMatrix4fv"))]]
 auto webgl_web_gl2_rendering_context_uniform_matrix4fv(JsValue receiver,JsValue location,bool transpose,slice<f32> data,f64 srcOffset,u32 srcLength)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("viewport"))]]
+[[wasmto::bindgen(import, method, js_name("viewport"))]]
 auto webgl_web_gl2_rendering_context_viewport(JsValue receiver,i32 x,i32 y,i32 width,i32 height)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("clearColor"))]]
+[[wasmto::bindgen(import, method, js_name("clearColor"))]]
 auto webgl_web_gl2_rendering_context_clear_color(JsValue receiver,f32 red,f32 green,f32 blue,f32 alpha)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("clear"))]]
+[[wasmto::bindgen(import, method, js_name("clear"))]]
 auto webgl_web_gl2_rendering_context_clear(JsValue receiver,u32 mask)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("drawElements"))]]
+[[wasmto::bindgen(import, method, js_name("drawElements"))]]
 auto webgl_web_gl2_rendering_context_draw_elements(JsValue receiver,u32 mode,i32 count,u32 type,f64 offset)->Result<empty,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("getError"))]]
+[[wasmto::bindgen(import, method, js_name("getError"))]]
 auto webgl_web_gl2_rendering_context_get_error(JsValue receiver)->Result<u32,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("isContextLost"))]]
+[[wasmto::bindgen(import, method, js_name("isContextLost"))]]
 auto webgl_web_gl2_rendering_context_is_context_lost(JsValue receiver)->Result<bool,JsError>;
-[[pmacro::attr("wasmto::bindgen", import, method, js_name("readPixels"))]]
+[[wasmto::bindgen(import, method, js_name("readPixels"))]]
 auto webgl_web_gl2_rendering_context_read_pixels(JsValue receiver,i32 x,i32 y,i32 width,i32 height,u32 format,u32 type,mut_ref<byte[]> dstData)->Result<empty,JsError>;
 #endif
 }

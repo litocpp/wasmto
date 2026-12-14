@@ -16,5 +16,5 @@ link-stdlib = false
 rstd-std = { workspace = true }
 wasmto = { workspace = true }
 wasmto-web = { workspace = true }
-wasmto-macro = { workspace = true }
+wasmto-plugin = { workspace = true }
 wasmto-bindgen = { workspace = true, usage = "tool" }

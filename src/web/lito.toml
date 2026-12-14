@@ -22,4 +22,4 @@ sources = [
 [dependencies]
 rstd-std = { workspace = true, pub = true }
 wasmto = { workspace = true, pub = true }
-wasmto-macro = { workspace = true }
+wasmto-plugin = { workspace = true }

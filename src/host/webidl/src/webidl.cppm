@@ -1783,9 +1783,9 @@ auto generate_module(const ResolvedBindings& bindings) -> std::string {
     out << "namespace " << r.partition << "_abi {\n#if RSTD_ARCH_WASM32 && RSTD_OS_UNKNOWN\n";
     for (auto& i : bindings.interfaces)
         for (auto& m : i.members) {
-            out << "[[pmacro::attr(\"wasmto::bindgen\", import, method, "
-                << (m.getter ? "getter, " : "") << "js_name(" << cpp_string(m.name) << "))]]\nauto "
-                << m.identity << "(JsValue receiver";
+            out << "[[wasmto::bindgen(import, method, " << (m.getter ? "getter, " : "")
+                << "js_name(" << cpp_string(m.name) << "))]]\nauto " << m.identity
+                << "(JsValue receiver";
             for (auto& a : m.arguments)
                 out << "," << (a.projected_field.empty() ? a.type.raw : "JsValue") << " " << a.name;
             out << ")->"
