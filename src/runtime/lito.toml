@@ -15,5 +15,6 @@ archive = "wasmto"
 
 [dependencies]
 rstd-std = { workspace = true, pub = true }
+rstd-nostd = { workspace = true, usage = "link", condition = 'target.triple == "wasm32-unknown-unknown" && !build.link-stdlib' }
 wasmto-plugin = { workspace = true }
 wasmto-protocol = { workspace = true, pub = true }

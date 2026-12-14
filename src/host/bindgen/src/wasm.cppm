@@ -8,10 +8,11 @@ export namespace wasmto::bindgen
 
 enum class ValueType : std::uint8_t
 {
-    I32 = 0x7f,
-    I64 = 0x7e,
-    F32 = 0x7d,
-    F64 = 0x7c,
+    I32    = 0x7f,
+    I64    = 0x7e,
+    F32    = 0x7d,
+    F64    = 0x7c,
+    ExnRef = 0x69,
 };
 
 struct FunctionType {
@@ -110,13 +111,15 @@ private:
 auto value_type(Reader& reader) -> std::expected<ValueType, Error> {
     auto value = reader.u8();
     if (! value) return std::unexpected(std::move(value.error()));
-    if (*value != static_cast<std::uint8_t>(ValueType::I32) &&
-        *value != static_cast<std::uint8_t>(ValueType::I64) &&
-        *value != static_cast<std::uint8_t>(ValueType::F32) &&
-        *value != static_cast<std::uint8_t>(ValueType::F64)) {
-        return fail(reader.offset() - 1, "unsupported Wasm value type");
+    const auto type = static_cast<ValueType>(*value);
+    switch (type) {
+    case ValueType::I32:
+    case ValueType::I64:
+    case ValueType::F32:
+    case ValueType::F64:
+    case ValueType::ExnRef: return type;
     }
-    return static_cast<ValueType>(*value);
+    return fail(reader.offset() - 1, "unsupported Wasm value type");
 }
 
 auto limits(Reader& reader) -> std::expected<void, Error> {
@@ -151,7 +154,7 @@ auto parse_type_section(Reader& reader, Module& module) -> std::expected<void, E
         }
         auto results = reader.u32();
         if (! results) return std::unexpected(std::move(results.error()));
-        if (*results > 1) return fail(reader.offset(), "multi-value Wasm results are unsupported");
+        // Internal try_table blocks can return both the payload and an exnref.
         for (auto result = std::uint32_t {}; result < *results; ++result) {
             auto value = value_type(reader);
             if (! value) return std::unexpected(std::move(value.error()));

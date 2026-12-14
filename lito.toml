@@ -21,6 +21,7 @@ authors = ["hypengw <hypengwip@gmail.com>"]
 
 [workspace.dependencies]
 rstd-std = "0.1.19"
+rstd-nostd = "0.1.19"
 rstd-serde = "0.1.19"
 rstd-json = "0.1.19"
 wasmto-protocol = { path = "src/protocol" }
@@ -34,3 +35,10 @@ wasmto-web = { path = "src/web" }
 [profile.base]
 exceptions = false
 rtti = false
+
+[profile.wasm-eh]
+inherits = "release"
+exceptions = true
+host-exceptions = false
+# LLVM 22 misclassifies the C++ exception tag in bitcode.
+lto = false
