@@ -350,7 +350,7 @@ auto generated_javascript(const metadata::BindingGraph& model)
         "function dropObject(index) { if (index < 4) return; slab[index] = "
         "slabNext; slabNext = "
         "index; }\n"
-        "function utf8(ptr, len) { return new TextDecoder().decode(new "
+        "function utf8(ptr, len) { return new TextDecoder('utf-8', { ignoreBOM: true }).decode(new "
         "Uint8Array(wasm.memory.buffer, ptr, len)); }\n"
         "function bytes(ptr, len) { return new Uint8Array(wasm.memory.buffer, "
         "ptr, len); }\n"
