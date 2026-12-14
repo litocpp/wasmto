@@ -3102,4 +3102,25 @@ return Ok(rstd::move(result).unwrap());
 
 #endif
 }
+export namespace rstd {
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPU>:wasmto::abi::Handle<::wasmto::web::GPU,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUAdapter>:wasmto::abi::Handle<::wasmto::web::GPUAdapter,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUSupportedFeatures>:wasmto::abi::Handle<::wasmto::web::GPUSupportedFeatures,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUSupportedLimits>:wasmto::abi::Handle<::wasmto::web::GPUSupportedLimits,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUDevice>:wasmto::abi::Handle<::wasmto::web::GPUDevice,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUShaderModule>:wasmto::abi::Handle<::wasmto::web::GPUShaderModule,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUCompilationInfo>:wasmto::abi::Handle<::wasmto::web::GPUCompilationInfo,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUCompilationMessage>:wasmto::abi::Handle<::wasmto::web::GPUCompilationMessage,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPURenderPipeline>:wasmto::abi::Handle<::wasmto::web::GPURenderPipeline,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUComputePipeline>:wasmto::abi::Handle<::wasmto::web::GPUComputePipeline,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUCanvasContext>:wasmto::abi::Handle<::wasmto::web::GPUCanvasContext,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUTexture>:wasmto::abi::Handle<::wasmto::web::GPUTexture,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUBuffer>:wasmto::abi::Handle<::wasmto::web::GPUBuffer,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUQueue>:wasmto::abi::Handle<::wasmto::web::GPUQueue,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUCommandEncoder>:wasmto::abi::Handle<::wasmto::web::GPUCommandEncoder,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPURenderPassEncoder>:wasmto::abi::Handle<::wasmto::web::GPURenderPassEncoder,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUComputePassEncoder>:wasmto::abi::Handle<::wasmto::web::GPUComputePassEncoder,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUError>:wasmto::abi::Handle<::wasmto::web::GPUError,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::GPUDeviceLostInfo>:wasmto::abi::Handle<::wasmto::web::GPUDeviceLostInfo,wasmto::abi::Kind::JsValue>{};
+}
 // clang-format on

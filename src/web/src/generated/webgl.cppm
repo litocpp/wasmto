@@ -340,4 +340,7 @@ return Ok(empty{});
 
 #endif
 }
+export namespace rstd {
+template<> struct Impl<wasmto::Abi,::wasmto::web::WebGL2RenderingContext>:wasmto::abi::Handle<::wasmto::web::WebGL2RenderingContext,wasmto::abi::Kind::JsValue>{};
+}
 // clang-format on

@@ -218,6 +218,12 @@ struct Impl<wasmto::Abi, mut_ref<byte[]>>
 template<>
 struct Impl<wasmto::Abi, wasmto::JsValue>
     : wasmto::abi::Handle<wasmto::JsValue, wasmto::abi::Kind::JsValue> {};
+template<>
+struct Impl<wasmto::Abi, wasmto::ArrayBuffer>
+    : wasmto::abi::Handle<wasmto::ArrayBuffer, wasmto::abi::Kind::JsValue> {};
+template<typename Tag>
+struct Impl<wasmto::Abi, wasmto::Handle<Tag>>
+    : wasmto::abi::Handle<wasmto::Handle<Tag>, wasmto::abi::Kind::JsValue> {};
 template<typename T>
 struct Impl<wasmto::Abi, wasmto::Promise<T>>
     : wasmto::abi::Handle<wasmto::Promise<T>, wasmto::abi::Kind::Promise> {

@@ -1958,7 +1958,15 @@ auto generate_module(const ResolvedBindings& bindings) -> std::string {
             }
             out << "}\n";
         }
-    out << r.compatibility_source << "\n#endif\n}\n// clang-format on\n";
+    out << r.compatibility_source << "\n#endif\n}\n";
+    out << "export namespace rstd {\n";
+    for (const auto& interface : bindings.interfaces) {
+        if (interface.namespace_) continue;
+        auto type = "::" + r.cpp_namespace + "::" + interface.name;
+        out << "template<> struct Impl<wasmto::Abi," << type << ">:wasmto::abi::Handle<" << type
+            << ",wasmto::abi::Kind::JsValue>{};\n";
+    }
+    out << "}\n// clang-format on\n";
     return out.str();
 }
 auto module_metadata(const ResolvedBindings& b) -> std::string {

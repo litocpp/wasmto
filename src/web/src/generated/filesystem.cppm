@@ -312,4 +312,12 @@ inline auto array_buffer(const File& file)->Promise<ArrayBuffer>{return Promise<
 
 #endif
 }
+export namespace rstd {
+template<> struct Impl<wasmto::Abi,::wasmto::web::StorageManager>:wasmto::abi::Handle<::wasmto::web::StorageManager,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::FileSystemHandle>:wasmto::abi::Handle<::wasmto::web::FileSystemHandle,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::FileSystemFileHandle>:wasmto::abi::Handle<::wasmto::web::FileSystemFileHandle,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::FileSystemDirectoryHandle>:wasmto::abi::Handle<::wasmto::web::FileSystemDirectoryHandle,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::FileSystemWritableFileStream>:wasmto::abi::Handle<::wasmto::web::FileSystemWritableFileStream,wasmto::abi::Kind::JsValue>{};
+template<> struct Impl<wasmto::Abi,::wasmto::web::FileSystemSyncAccessHandle>:wasmto::abi::Handle<::wasmto::web::FileSystemSyncAccessHandle,wasmto::abi::Kind::JsValue>{};
+}
 // clang-format on

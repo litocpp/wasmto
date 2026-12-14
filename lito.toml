@@ -20,9 +20,9 @@ license = "MIT OR Apache-2.0"
 authors = ["hypengw <hypengwip@gmail.com>"]
 
 [workspace.dependencies]
-rstd-std = "0.1.9"
-rstd-serde = "0.1.9"
-rstd-json = "0.1.9"
+rstd-std = "0.1.19"
+rstd-serde = "0.1.19"
+rstd-json = "0.1.19"
 wasmto-protocol = { path = "src/protocol" }
 wasmto-metadata = { path = "src/host/metadata" }
 wasmto-macro = { path = "src/host/macro" }
