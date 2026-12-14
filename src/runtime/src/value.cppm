@@ -65,10 +65,14 @@ void set_property(rstd::uint32_t handle,
                   rstd::uint32_t value);
 WASMTO_VALUE_IMPORT("__wasmto_runtime_as_bool")
 auto as_bool(rstd::uint32_t handle) -> rstd::uint32_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_is_well_formed_string")
+auto is_well_formed_string(rstd::uint32_t handle) -> rstd::uint32_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_as_string")
 auto as_string(rstd::uint32_t handle, rstd::uint32_t max_bytes) -> rstd::uint64_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_try_keys")
 auto try_keys(rstd::uint32_t handle) -> rstd::uint64_t;
+WASMTO_VALUE_IMPORT("__wasmto_runtime_try_is_array")
+auto try_is_array(rstd::uint32_t handle) -> rstd::uint64_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_try_length")
 auto try_length(rstd::uint32_t handle) -> rstd::uint64_t;
 WASMTO_VALUE_IMPORT("__wasmto_runtime_try_at")
@@ -125,6 +129,7 @@ public:
         return Some(f64(abi::as_number(raw().to_primitive())));
     }
     auto try_keys() const -> Result<JsValue, JsError>;
+    auto try_is_array() const -> Result<JsValue, JsError>;
     auto try_length() const -> Result<JsValue, JsError>;
     auto try_at(usize index) const -> Result<JsValue, JsError>;
     auto try_property(ref<str> name) const -> Result<JsValue, JsError>;
@@ -134,6 +139,9 @@ public:
     auto as_bool() const -> Option<bool> {
         auto value = abi::as_bool(raw().to_primitive());
         return value == 0 ? Option<bool> {} : Some(value == 2);
+    }
+    auto is_well_formed_string() const -> bool {
+        return abi::is_well_formed_string(raw().to_primitive()) != 0;
     }
     auto                  as_string(usize max_bytes = usize(usize::MAX)) const -> Option<String>;
     static constexpr auto undefined() noexcept -> JsValue { return JsValue(u32 {}); }
@@ -235,6 +243,9 @@ inline auto unpack_result(rstd::uint64_t status) -> Result<JsValue, JsError> {
 }
 inline auto JsValue::try_keys() const -> Result<JsValue, JsError> {
     return unpack_result(abi::try_keys(raw().to_primitive()));
+}
+inline auto JsValue::try_is_array() const -> Result<JsValue, JsError> {
+    return unpack_result(abi::try_is_array(raw().to_primitive()));
 }
 inline auto JsValue::try_length() const -> Result<JsValue, JsError> {
     return unpack_result(abi::try_length(raw().to_primitive()));

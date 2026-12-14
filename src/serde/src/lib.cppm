@@ -273,7 +273,11 @@ public:
     auto deserialize_i64() -> Result<i64, Error> { return scalar<i64>(); }
     auto deserialize_u64() -> Result<u64, Error> { return scalar<u64>(); }
     auto deserialize_f64() -> Result<f64, Error> { return scalar<f64>(); }
-    auto deserialize_string() -> Result<String, Error> { return scalar<String>(); }
+    auto deserialize_string() -> Result<String, Error> {
+        if (! value_.is_well_formed_string())
+            return Err(invalid_value("Expected a well-formed string"_str));
+        return scalar<String>();
+    }
     auto deserialize_bytes() -> Result<Vec<u8>, Error> {
         return rstd::serde::deserialize<Vec<u8>>(*this);
     }
