@@ -1,14 +1,7 @@
 [workspace]
 name = "wasmto"
-members = [
-  "src/protocol",
-  "src/runtime",
-  "src/host/plugin",
-  "src/host/bindgen",
-  "src/web",
-  "src/host/webidl",
-]
-default-members = ["src/runtime"]
+members = ["protocol", "runtime", "plugin", "tools"]
+default-members = ["runtime"]
 
 [workspace.package]
 version = "0.1.0"
@@ -22,8 +15,7 @@ rstd-serde = "0.1.19"
 rstd-json = "0.1.19"
 wasmto-protocol = "0.1.0"
 wasmto-plugin = "0.1.0"
-wasmto-bindgen = "0.1.0"
-wasmto = "0.1.0"
+wasmto-tools = "0.1.0"
 
 [profile.base]
 exceptions = false

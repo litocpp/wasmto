@@ -1,0 +1,15 @@
+[package]
+name = "wasmto-plugin"
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+standard = "c++23"
+lito-version = "0.8.19"
+
+[plugin]
+module = "wasmto.plugin"
+attributes = ["wasmto::bindgen", "wasmto::object", "wasmto::method"]
+sources = ["lib.cppm", "plugin.cpp", "function.cpp", "object.cpp"]
+
+[dependencies]
+wasmto-tools = { workspace = true }

@@ -1,0 +1,46 @@
+[package]
+name = "wasmto-tools"
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+standard = "c++23"
+lito-version = "0.8.19"
+
+[lib]
+name = "wasmto-tools"
+module = "wasmto.metadata"
+archive = "wasmto.tools"
+sources = ["metadata.cppm", "types.cppm"]
+when = [
+  { condition = "feature.bindgen", source-groups = ["bindgen"] },
+  { condition = "feature.webidl", source-groups = ["webidl"] },
+]
+
+[source-groups.bindgen]
+sources = ["bindgen/wasm.cppm"]
+
+[source-groups.webidl]
+sources = ["webidl/webidl.cppm"]
+
+[features.bindgen]
+default = false
+
+[features.webidl]
+default = false
+
+[[bin]]
+name = "wasmto-bindgen"
+module = "wasmto.bindgen"
+host-tool = true
+required-features = ["bindgen"]
+sources = ["bindgen/main.cppm", "bindgen/codecs.cppm", "bindgen/objects.cppm"]
+
+[[bin]]
+name = "wasmto-webidl"
+module = "wasmto.webidl"
+host-tool = true
+required-features = ["webidl"]
+sources = ["webidl/main.cppm"]
+
+[dependencies]
+wasmto-protocol = { workspace = true, pub = true }

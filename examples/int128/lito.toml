@@ -8,12 +8,11 @@ standard = "c++23"
 [[bin]]
 name = "int128"
 module = "wasmto.examples.int128"
-path = "src/main.cppm"
-source-root = "src"
+sources = ["main.cppm"]
 link-stdlib = false
 
 [dependencies]
 rstd-std = { workspace = true }
 wasmto = { workspace = true }
 wasmto-plugin = { workspace = true }
-wasmto-bindgen = { workspace = true, usage = "tool" }
+wasmto-tools = { workspace = true, usage = "tool", features = ["bindgen"] }

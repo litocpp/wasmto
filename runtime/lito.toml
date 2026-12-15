@@ -1,0 +1,38 @@
+[package]
+name = "wasmto"
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+standard = "c++23"
+lito-version = "0.8.19"
+
+[package.attribute-prefix]
+allow = ["wasmto-plugin"]
+
+[lib]
+name = "wasmto"
+module = "wasmto"
+archive = "wasmto"
+path = "lib.cppm"
+source-root = "."
+
+[features.web]
+default = false
+
+[features.futures]
+default = false
+
+[features.serde]
+default = false
+
+[features.serde-json]
+default = false
+enables = ["serde"]
+
+[dependencies]
+rstd-std = { workspace = true, pub = true }
+rstd-nostd = { workspace = true, usage = "link", condition = 'target.triple == "wasm32-unknown-unknown" && !build.link-stdlib' }
+rstd-serde = { workspace = true, pub = true, condition = "feature.serde" }
+rstd-json = { workspace = true, condition = "feature.serde-json" }
+wasmto-plugin = { workspace = true }
+wasmto-protocol = { workspace = true, pub = true }

@@ -1,0 +1,13 @@
+[package]
+name = "wasmto-protocol"
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+standard = "c++23"
+lito-version = "0.8.19"
+
+[lib]
+name = "wasmto-protocol"
+module = "wasmto.protocol"
+archive = "wasmto.protocol"
+sources = ["lib.cppm"]

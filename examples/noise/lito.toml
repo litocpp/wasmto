@@ -8,8 +8,7 @@ standard = "c++23"
 [[bin]]
 name = "noise"
 module = "wasmto.examples.noise"
-path = "src/main.cppm"
-source-root = "src"
+sources = ["main.cppm"]
 link-stdlib = false
 
 [dependencies]
@@ -17,4 +16,4 @@ rstd-std = { workspace = true }
 linoise = { workspace = true }
 wasmto = { workspace = true }
 wasmto-plugin = { workspace = true }
-wasmto-bindgen = { workspace = true, usage = "tool" }
+wasmto-tools = { workspace = true, usage = "tool", features = ["bindgen"] }

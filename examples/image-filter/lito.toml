@@ -8,12 +8,11 @@ standard = "c++23"
 [[bin]]
 name = "image-filter"
 module = "wasmto.examples.image_filter"
-path = "src/main.cppm"
-source-root = "src"
+sources = ["main.cppm"]
 link-stdlib = false
 
 [dependencies]
 rstd-std = { workspace = true }
 wasmto = { workspace = true }
 wasmto-plugin = { workspace = true }
-wasmto-bindgen = { workspace = true, usage = "tool" }
+wasmto-tools = { workspace = true, usage = "tool", features = ["bindgen"] }

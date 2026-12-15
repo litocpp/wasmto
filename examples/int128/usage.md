@@ -13,7 +13,7 @@ Use the bare Wasm target in the examples workspace's local `.lito/config.toml`:
 [toolchain.wasm]
 entry = "none"
 export-memory = true
-processor = "wasmto-bindgen"
+processor = "wasmto-tools"
 ```
 
 `rstd-runtime` includes the required compiler-rt integer builtins as a conditional C source group
