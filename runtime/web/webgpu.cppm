@@ -1033,6 +1033,18 @@ auto webgpu_gpu_supported_features_has(JsValue receiver,ref<str> value)->Result<
 auto webgpu_gpu_supported_features_size(JsValue receiver)->Result<u32,JsError>;
 [[wasmto::bindgen(import, method, getter, js_name("maxTextureDimension2D"))]]
 auto webgpu_gpu_supported_limits_max_texture_dimension2d(JsValue receiver)->Result<u32,JsError>;
+[[wasmto::bindgen(import, method, getter, js_name("maxTextureArrayLayers"))]]
+auto webgpu_gpu_supported_limits_max_texture_array_layers(JsValue receiver)->Result<u32,JsError>;
+[[wasmto::bindgen(import, method, getter, js_name("maxBindGroups"))]]
+auto webgpu_gpu_supported_limits_max_bind_groups(JsValue receiver)->Result<u32,JsError>;
+[[wasmto::bindgen(import, method, getter, js_name("maxVertexBuffers"))]]
+auto webgpu_gpu_supported_limits_max_vertex_buffers(JsValue receiver)->Result<u32,JsError>;
+[[wasmto::bindgen(import, method, getter, js_name("maxVertexAttributes"))]]
+auto webgpu_gpu_supported_limits_max_vertex_attributes(JsValue receiver)->Result<u32,JsError>;
+[[wasmto::bindgen(import, method, getter, js_name("maxVertexBufferArrayStride"))]]
+auto webgpu_gpu_supported_limits_max_vertex_buffer_array_stride(JsValue receiver)->Result<u32,JsError>;
+[[wasmto::bindgen(import, method, getter, js_name("maxColorAttachments"))]]
+auto webgpu_gpu_supported_limits_max_color_attachments(JsValue receiver)->Result<u32,JsError>;
 [[wasmto::bindgen(import, method, getter, js_name("maxBufferSize"))]]
 auto webgpu_gpu_supported_limits_max_buffer_size(JsValue receiver)->Result<f64,JsError>;
 [[wasmto::bindgen(import, method, getter, js_name("maxStorageBufferBindingSize"))]]
@@ -1109,8 +1121,16 @@ auto webgpu_gpu_texture_create_view(JsValue receiver,JsValue descriptor)->Result
 auto webgpu_gpu_texture_width(JsValue receiver)->Result<u32,JsError>;
 [[wasmto::bindgen(import, method, getter, js_name("height"))]]
 auto webgpu_gpu_texture_height(JsValue receiver)->Result<u32,JsError>;
+[[wasmto::bindgen(import, method, getter, js_name("depthOrArrayLayers"))]]
+auto webgpu_gpu_texture_depth_or_array_layers(JsValue receiver)->Result<u32,JsError>;
+[[wasmto::bindgen(import, method, getter, js_name("mipLevelCount"))]]
+auto webgpu_gpu_texture_mip_level_count(JsValue receiver)->Result<u32,JsError>;
+[[wasmto::bindgen(import, method, getter, js_name("sampleCount"))]]
+auto webgpu_gpu_texture_sample_count(JsValue receiver)->Result<u32,JsError>;
 [[wasmto::bindgen(import, method, getter, js_name("format"))]]
 auto webgpu_gpu_texture_format(JsValue receiver)->Result<JsValue,JsError>;
+[[wasmto::bindgen(import, method, getter, js_name("usage"))]]
+auto webgpu_gpu_texture_usage(JsValue receiver)->Result<u32,JsError>;
 [[wasmto::bindgen(import, method, js_name("destroy"))]]
 auto webgpu_gpu_texture_destroy(JsValue receiver)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, getter, js_name("size"))]]
@@ -1151,6 +1171,8 @@ auto webgpu_gpu_command_encoder_copy_buffer_to_texture(JsValue receiver,JsValue 
 auto webgpu_gpu_command_encoder_copy_texture_to_buffer(JsValue receiver,JsValue source,JsValue destination,JsValue copySize)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("copyTextureToTexture"))]]
 auto webgpu_gpu_command_encoder_copy_texture_to_texture(JsValue receiver,JsValue source,JsValue destination,JsValue copySize)->Result<empty,JsError>;
+[[wasmto::bindgen(import, method, js_name("clearBuffer"))]]
+auto webgpu_gpu_command_encoder_clear_buffer(JsValue receiver,JsValue buffer,f64 offset,JsValue size)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("finish"))]]
 auto webgpu_gpu_command_encoder_finish(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
 [[wasmto::bindgen(import, method, js_name("setPipeline"))]]
@@ -1161,6 +1183,8 @@ auto webgpu_gpu_render_pass_encoder_set_bind_group(JsValue receiver,u32 index,Js
 auto webgpu_gpu_render_pass_encoder_set_viewport(JsValue receiver,f32 x,f32 y,f32 width,f32 height,f32 minDepth,f32 maxDepth)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("setScissorRect"))]]
 auto webgpu_gpu_render_pass_encoder_set_scissor_rect(JsValue receiver,u32 x,u32 y,u32 width,u32 height)->Result<empty,JsError>;
+[[wasmto::bindgen(import, method, js_name("setBlendConstant"))]]
+auto webgpu_gpu_render_pass_encoder_set_blend_constant(JsValue receiver,JsValue color)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("setStencilReference"))]]
 auto webgpu_gpu_render_pass_encoder_set_stencil_reference(JsValue receiver,u32 reference)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("setIndexBuffer"))]]
@@ -1171,6 +1195,10 @@ auto webgpu_gpu_render_pass_encoder_set_vertex_buffer(JsValue receiver,u32 slot,
 auto webgpu_gpu_render_pass_encoder_draw(JsValue receiver,u32 vertexCount,u32 instanceCount,u32 firstVertex,u32 firstInstance)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("drawIndexed"))]]
 auto webgpu_gpu_render_pass_encoder_draw_indexed(JsValue receiver,u32 indexCount,u32 instanceCount,u32 firstIndex,i32 baseVertex,u32 firstInstance)->Result<empty,JsError>;
+[[wasmto::bindgen(import, method, js_name("drawIndirect"))]]
+auto webgpu_gpu_render_pass_encoder_draw_indirect(JsValue receiver,JsValue indirectBuffer,f64 indirectOffset)->Result<empty,JsError>;
+[[wasmto::bindgen(import, method, js_name("drawIndexedIndirect"))]]
+auto webgpu_gpu_render_pass_encoder_draw_indexed_indirect(JsValue receiver,JsValue indirectBuffer,f64 indirectOffset)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("end"))]]
 auto webgpu_gpu_render_pass_encoder_end(JsValue receiver)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("setPipeline"))]]
@@ -1179,6 +1207,8 @@ auto webgpu_gpu_compute_pass_encoder_set_pipeline(JsValue receiver,JsValue pipel
 auto webgpu_gpu_compute_pass_encoder_set_bind_group(JsValue receiver,u32 index,JsValue bindGroup,JsValue dynamicOffsets)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("dispatchWorkgroups"))]]
 auto webgpu_gpu_compute_pass_encoder_dispatch_workgroups(JsValue receiver,u32 workgroupCountX,u32 workgroupCountY,u32 workgroupCountZ)->Result<empty,JsError>;
+[[wasmto::bindgen(import, method, js_name("dispatchWorkgroupsIndirect"))]]
+auto webgpu_gpu_compute_pass_encoder_dispatch_workgroups_indirect(JsValue receiver,JsValue indirectBuffer,f64 indirectOffset)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("end"))]]
 auto webgpu_gpu_compute_pass_encoder_end(JsValue receiver)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, getter, js_name("message"))]]
@@ -1238,6 +1268,12 @@ auto raw()const->u32{return value_.raw();}
 auto value()const->const JsValue&{return value_;}
 auto into_value()->JsValue{return rstd::move(value_);}
 auto max_texture_dimension2d()const->Result<u32,JsError>;
+auto max_texture_array_layers()const->Result<u32,JsError>;
+auto max_bind_groups()const->Result<u32,JsError>;
+auto max_vertex_buffers()const->Result<u32,JsError>;
+auto max_vertex_attributes()const->Result<u32,JsError>;
+auto max_vertex_buffer_array_stride()const->Result<u32,JsError>;
+auto max_color_attachments()const->Result<u32,JsError>;
 auto max_buffer_size()const->Result<u64,JsError>;
 auto max_storage_buffer_binding_size()const->Result<u64,JsError>;
 auto max_compute_workgroups_per_dimension()const->Result<u32,JsError>;
@@ -1364,7 +1400,11 @@ auto into_value()->JsValue{return rstd::move(value_);}
 auto create_view(const GPUTextureViewDescriptor& descriptor)const->Result<GPUTextureView,JsError>;
 auto width()const->Result<u32,JsError>;
 auto height()const->Result<u32,JsError>;
+auto depth_or_array_layers()const->Result<u32,JsError>;
+auto mip_level_count()const->Result<u32,JsError>;
+auto sample_count()const->Result<u32,JsError>;
 auto format()const->Result<GPUTextureFormat,JsError>;
+auto usage()const->Result<u32,JsError>;
 auto destroy()const->Result<empty,JsError>;
 private:
 JsValue value_;
@@ -1418,6 +1458,7 @@ auto copy_buffer_to_buffer(const GPUBuffer& source,u64 sourceOffset,const GPUBuf
 auto copy_buffer_to_texture(const GPUTexelCopyBufferInfo& source,const GPUTexelCopyTextureInfo& destination,const wasmto::Union<Vec<u32>,GPUExtent3DDict>& copySize)const->Result<empty,JsError>;
 auto copy_texture_to_buffer(const GPUTexelCopyTextureInfo& source,const GPUTexelCopyBufferInfo& destination,const wasmto::Union<Vec<u32>,GPUExtent3DDict>& copySize)const->Result<empty,JsError>;
 auto copy_texture_to_texture(const GPUTexelCopyTextureInfo& source,const GPUTexelCopyTextureInfo& destination,const wasmto::Union<Vec<u32>,GPUExtent3DDict>& copySize)const->Result<empty,JsError>;
+auto clear_buffer(const GPUBuffer& buffer,u64 offset,const Option<u64>& size)const->Result<empty,JsError>;
 auto finish(const GPUCommandBufferDescriptor& descriptor)const->Result<GPUCommandBuffer,JsError>;
 private:
 JsValue value_;
@@ -1434,11 +1475,14 @@ auto set_pipeline(const GPURenderPipeline& pipeline)const->Result<empty,JsError>
 auto set_bind_group(u32 index,const Option<GPUBindGroup>& bindGroup,slice<u32> dynamicOffsets)const->Result<empty,JsError>;
 auto set_viewport(f32 x,f32 y,f32 width,f32 height,f32 minDepth,f32 maxDepth)const->Result<empty,JsError>;
 auto set_scissor_rect(u32 x,u32 y,u32 width,u32 height)const->Result<empty,JsError>;
+auto set_blend_constant(const wasmto::Union<Vec<f64>,GPUColorDict>& color)const->Result<empty,JsError>;
 auto set_stencil_reference(u32 reference)const->Result<empty,JsError>;
 auto set_index_buffer(const GPUBuffer& buffer,GPUIndexFormat indexFormat,u64 offset,const Option<u64>& size)const->Result<empty,JsError>;
 auto set_vertex_buffer(u32 slot,const Option<GPUBuffer>& buffer,u64 offset,const Option<u64>& size)const->Result<empty,JsError>;
 auto draw(u32 vertexCount,u32 instanceCount,u32 firstVertex,u32 firstInstance)const->Result<empty,JsError>;
 auto draw_indexed(u32 indexCount,u32 instanceCount,u32 firstIndex,i32 baseVertex,u32 firstInstance)const->Result<empty,JsError>;
+auto draw_indirect(const GPUBuffer& indirectBuffer,u64 indirectOffset)const->Result<empty,JsError>;
+auto draw_indexed_indirect(const GPUBuffer& indirectBuffer,u64 indirectOffset)const->Result<empty,JsError>;
 auto end()const->Result<empty,JsError>;
 private:
 JsValue value_;
@@ -1454,6 +1498,7 @@ auto into_value()->JsValue{return rstd::move(value_);}
 auto set_pipeline(const GPUComputePipeline& pipeline)const->Result<empty,JsError>;
 auto set_bind_group(u32 index,const Option<GPUBindGroup>& bindGroup,slice<u32> dynamicOffsets)const->Result<empty,JsError>;
 auto dispatch_workgroups(u32 workgroupCountX,u32 workgroupCountY,u32 workgroupCountZ)const->Result<empty,JsError>;
+auto dispatch_workgroups_indirect(const GPUBuffer& indirectBuffer,u64 indirectOffset)const->Result<empty,JsError>;
 auto end()const->Result<empty,JsError>;
 private:
 JsValue value_;
@@ -3524,6 +3569,36 @@ auto result=webgpu_abi::webgpu_gpu_supported_limits_max_texture_dimension2d(valu
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
 return Ok(rstd::move(result).unwrap());
 }
+inline auto GPUSupportedLimits::max_texture_array_layers()const->Result<u32,JsError> {
+auto result=webgpu_abi::webgpu_gpu_supported_limits_max_texture_array_layers(value_);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(rstd::move(result).unwrap());
+}
+inline auto GPUSupportedLimits::max_bind_groups()const->Result<u32,JsError> {
+auto result=webgpu_abi::webgpu_gpu_supported_limits_max_bind_groups(value_);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(rstd::move(result).unwrap());
+}
+inline auto GPUSupportedLimits::max_vertex_buffers()const->Result<u32,JsError> {
+auto result=webgpu_abi::webgpu_gpu_supported_limits_max_vertex_buffers(value_);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(rstd::move(result).unwrap());
+}
+inline auto GPUSupportedLimits::max_vertex_attributes()const->Result<u32,JsError> {
+auto result=webgpu_abi::webgpu_gpu_supported_limits_max_vertex_attributes(value_);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(rstd::move(result).unwrap());
+}
+inline auto GPUSupportedLimits::max_vertex_buffer_array_stride()const->Result<u32,JsError> {
+auto result=webgpu_abi::webgpu_gpu_supported_limits_max_vertex_buffer_array_stride(value_);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(rstd::move(result).unwrap());
+}
+inline auto GPUSupportedLimits::max_color_attachments()const->Result<u32,JsError> {
+auto result=webgpu_abi::webgpu_gpu_supported_limits_max_color_attachments(value_);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(rstd::move(result).unwrap());
+}
 inline auto GPUSupportedLimits::max_buffer_size()const->Result<u64,JsError> {
 auto result=webgpu_abi::webgpu_gpu_supported_limits_max_buffer_size(value_);
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
@@ -3729,10 +3804,30 @@ auto result=webgpu_abi::webgpu_gpu_texture_height(value_);
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
 return Ok(rstd::move(result).unwrap());
 }
+inline auto GPUTexture::depth_or_array_layers()const->Result<u32,JsError> {
+auto result=webgpu_abi::webgpu_gpu_texture_depth_or_array_layers(value_);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(rstd::move(result).unwrap());
+}
+inline auto GPUTexture::mip_level_count()const->Result<u32,JsError> {
+auto result=webgpu_abi::webgpu_gpu_texture_mip_level_count(value_);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(rstd::move(result).unwrap());
+}
+inline auto GPUTexture::sample_count()const->Result<u32,JsError> {
+auto result=webgpu_abi::webgpu_gpu_texture_sample_count(value_);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(rstd::move(result).unwrap());
+}
 inline auto GPUTexture::format()const->Result<GPUTextureFormat,JsError> {
 auto result=webgpu_abi::webgpu_gpu_texture_format(value_);
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
 return wasmto::decode_js_value<GPUTextureFormat>(rstd::move(result).unwrap());
+}
+inline auto GPUTexture::usage()const->Result<u32,JsError> {
+auto result=webgpu_abi::webgpu_gpu_texture_usage(value_);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(rstd::move(result).unwrap());
 }
 inline auto GPUTexture::destroy()const->Result<empty,JsError> {
 auto result=webgpu_abi::webgpu_gpu_texture_destroy(value_);
@@ -3865,6 +3960,13 @@ auto result=webgpu_abi::webgpu_gpu_command_encoder_copy_texture_to_texture(value
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
 return Ok(empty{});
 }
+inline auto GPUCommandEncoder::clear_buffer(const GPUBuffer& buffer,u64 offset=u64(0),const Option<u64>& size={})const->Result<empty,JsError> {
+auto arg_offset=wasmto::abi::safe_number(offset);if(arg_offset.is_err())return Err(rstd::move(arg_offset).unwrap_err());
+auto arg_size=size.is_none()?Result<JsValue,JsError>(Ok(JsValue::undefined())):wasmto::encode_js_value(*size);if(arg_size.is_err())return Err(rstd::move(arg_size).unwrap_err());
+auto result=webgpu_abi::webgpu_gpu_command_encoder_clear_buffer(value_,buffer.value(),*arg_offset,*arg_size);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(empty{});
+}
 inline auto GPUCommandEncoder::finish(const GPUCommandBufferDescriptor& descriptor={})const->Result<GPUCommandBuffer,JsError> {
 auto arg_descriptor=wasmto::encode_js_value(descriptor);if(arg_descriptor.is_err())return Err(rstd::move(arg_descriptor).unwrap_err());
 auto result=webgpu_abi::webgpu_gpu_command_encoder_finish(value_,*arg_descriptor);
@@ -3889,6 +3991,12 @@ return Ok(empty{});
 }
 inline auto GPURenderPassEncoder::set_scissor_rect(u32 x,u32 y,u32 width,u32 height)const->Result<empty,JsError> {
 auto result=webgpu_abi::webgpu_gpu_render_pass_encoder_set_scissor_rect(value_,x,y,width,height);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(empty{});
+}
+inline auto GPURenderPassEncoder::set_blend_constant(const wasmto::Union<Vec<f64>,GPUColorDict>& color)const->Result<empty,JsError> {
+auto arg_color=wasmto::encode_js_value(color);if(arg_color.is_err())return Err(rstd::move(arg_color).unwrap_err());
+auto result=webgpu_abi::webgpu_gpu_render_pass_encoder_set_blend_constant(value_,*arg_color);
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
 return Ok(empty{});
 }
@@ -3922,6 +4030,18 @@ auto result=webgpu_abi::webgpu_gpu_render_pass_encoder_draw_indexed(value_,index
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
 return Ok(empty{});
 }
+inline auto GPURenderPassEncoder::draw_indirect(const GPUBuffer& indirectBuffer,u64 indirectOffset)const->Result<empty,JsError> {
+auto arg_indirectOffset=wasmto::abi::safe_number(indirectOffset);if(arg_indirectOffset.is_err())return Err(rstd::move(arg_indirectOffset).unwrap_err());
+auto result=webgpu_abi::webgpu_gpu_render_pass_encoder_draw_indirect(value_,indirectBuffer.value(),*arg_indirectOffset);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(empty{});
+}
+inline auto GPURenderPassEncoder::draw_indexed_indirect(const GPUBuffer& indirectBuffer,u64 indirectOffset)const->Result<empty,JsError> {
+auto arg_indirectOffset=wasmto::abi::safe_number(indirectOffset);if(arg_indirectOffset.is_err())return Err(rstd::move(arg_indirectOffset).unwrap_err());
+auto result=webgpu_abi::webgpu_gpu_render_pass_encoder_draw_indexed_indirect(value_,indirectBuffer.value(),*arg_indirectOffset);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(empty{});
+}
 inline auto GPURenderPassEncoder::end()const->Result<empty,JsError> {
 auto result=webgpu_abi::webgpu_gpu_render_pass_encoder_end(value_);
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
@@ -3940,6 +4060,12 @@ return Ok(empty{});
 }
 inline auto GPUComputePassEncoder::dispatch_workgroups(u32 workgroupCountX,u32 workgroupCountY=u32(1),u32 workgroupCountZ=u32(1))const->Result<empty,JsError> {
 auto result=webgpu_abi::webgpu_gpu_compute_pass_encoder_dispatch_workgroups(value_,workgroupCountX,workgroupCountY,workgroupCountZ);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(empty{});
+}
+inline auto GPUComputePassEncoder::dispatch_workgroups_indirect(const GPUBuffer& indirectBuffer,u64 indirectOffset)const->Result<empty,JsError> {
+auto arg_indirectOffset=wasmto::abi::safe_number(indirectOffset);if(arg_indirectOffset.is_err())return Err(rstd::move(arg_indirectOffset).unwrap_err());
+auto result=webgpu_abi::webgpu_gpu_compute_pass_encoder_dispatch_workgroups_indirect(value_,indirectBuffer.value(),*arg_indirectOffset);
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
 return Ok(empty{});
 }
