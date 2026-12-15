@@ -22,8 +22,14 @@ member | GPUSupportedLimits | maxBufferSize
 member | GPUSupportedLimits | maxStorageBufferBindingSize
 member | GPUSupportedLimits | maxComputeWorkgroupsPerDimension
 interface | GPUDevice
+member | GPUDevice | features
+member | GPUDevice | limits
 member | GPUDevice | queue
 member | GPUDevice | createBuffer(GPUBufferDescriptor)
+member | GPUDevice | createTexture(GPUTextureDescriptor)
+member | GPUDevice | createSampler(GPUSamplerDescriptor)
+member | GPUDevice | createBindGroupLayout(GPUBindGroupLayoutDescriptor)
+member | GPUDevice | createPipelineLayout(GPUPipelineLayoutDescriptor)
 member | GPUDevice | createShaderModule(GPUShaderModuleDescriptor)
 member | GPUDevice | createRenderPipeline(GPURenderPipelineDescriptor)
 member | GPUDevice | createComputePipeline(GPUComputePipelineDescriptor)
@@ -74,16 +80,25 @@ member | GPUQueue | onSubmittedWorkDone()
 member | GPUQueue | writeBuffer(GPUBuffer,GPUSize64,AllowSharedBufferSource,GPUSize64,GPUSize64) | write_buffer_bytes | data=bytes
 member | GPUQueue | writeBuffer(GPUBuffer,GPUSize64,AllowSharedBufferSource,GPUSize64,GPUSize64) | write_buffer_f32 | data=f32
 member | GPUQueue | writeBuffer(GPUBuffer,GPUSize64,AllowSharedBufferSource,GPUSize64,GPUSize64) | write_buffer_u32 | data=u32
+member | GPUQueue | writeTexture(GPUTexelCopyTextureInfo,AllowSharedBufferSource,GPUTexelCopyBufferLayout,GPUExtent3D) | write_texture_bytes | data=bytes
 interface | GPUCommandEncoder
 member | GPUCommandEncoder | beginRenderPass(GPURenderPassDescriptor)
 member | GPUCommandEncoder | beginComputePass(GPUComputePassDescriptor)
 member | GPUCommandEncoder | copyBufferToBuffer(GPUBuffer,GPUSize64,GPUBuffer,GPUSize64,GPUSize64)
+member | GPUCommandEncoder | copyBufferToTexture(GPUTexelCopyBufferInfo,GPUTexelCopyTextureInfo,GPUExtent3D)
+member | GPUCommandEncoder | copyTextureToBuffer(GPUTexelCopyTextureInfo,GPUTexelCopyBufferInfo,GPUExtent3D)
+member | GPUCommandEncoder | copyTextureToTexture(GPUTexelCopyTextureInfo,GPUTexelCopyTextureInfo,GPUExtent3D)
 member | GPUCommandEncoder | finish(GPUCommandBufferDescriptor)
 interface | GPURenderPassEncoder
 member | GPURenderPassEncoder | setPipeline(GPURenderPipeline)
 member | GPURenderPassEncoder | setBindGroup(GPUIndex32,GPUBindGroup?,sequence<GPUBufferDynamicOffset>)
+member | GPURenderPassEncoder | setViewport(float,float,float,float,float,float)
+member | GPURenderPassEncoder | setScissorRect(GPUIntegerCoordinate,GPUIntegerCoordinate,GPUIntegerCoordinate,GPUIntegerCoordinate)
+member | GPURenderPassEncoder | setStencilReference(GPUStencilValue)
+member | GPURenderPassEncoder | setIndexBuffer(GPUBuffer,GPUIndexFormat,GPUSize64,GPUSize64)
 member | GPURenderPassEncoder | setVertexBuffer(GPUIndex32,GPUBuffer?,GPUSize64,GPUSize64)
 member | GPURenderPassEncoder | draw(GPUSize32,GPUSize32,GPUSize32,GPUSize32)
+member | GPURenderPassEncoder | drawIndexed(GPUSize32,GPUSize32,GPUSize32,GPUSignedOffset32,GPUSize32)
 member | GPURenderPassEncoder | end()
 interface | GPUComputePassEncoder
 member | GPUComputePassEncoder | setPipeline(GPUComputePipeline)

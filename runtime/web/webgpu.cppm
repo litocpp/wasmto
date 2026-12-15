@@ -28,6 +28,16 @@ using GPUTextureView = wasmto::Handle<GPUTextureViewTag>;
 enum class GPUPowerPreference {Low_power,High_performance,};
 enum class GPUTextureFormat {R8unorm,R8snorm,R8uint,R8sint,R16unorm,R16snorm,R16uint,R16sint,R16float,Rg8unorm,Rg8snorm,Rg8uint,Rg8sint,R32uint,R32sint,R32float,Rg16unorm,Rg16snorm,Rg16uint,Rg16sint,Rg16float,Rgba8unorm,Rgba8unorm_srgb,Rgba8snorm,Rgba8uint,Rgba8sint,Bgra8unorm,Bgra8unorm_srgb,Rgb9e5ufloat,Rgb10a2uint,Rgb10a2unorm,Rg11b10ufloat,Rg32uint,Rg32sint,Rg32float,Rgba16unorm,Rgba16snorm,Rgba16uint,Rgba16sint,Rgba16float,Rgba32uint,Rgba32sint,Rgba32float,Stencil8,Depth16unorm,Depth24plus,Depth24plus_stencil8,Depth32float,Depth32float_stencil8,Bc1_rgba_unorm,Bc1_rgba_unorm_srgb,Bc2_rgba_unorm,Bc2_rgba_unorm_srgb,Bc3_rgba_unorm,Bc3_rgba_unorm_srgb,Bc4_r_unorm,Bc4_r_snorm,Bc5_rg_unorm,Bc5_rg_snorm,Bc6h_rgb_ufloat,Bc6h_rgb_float,Bc7_rgba_unorm,Bc7_rgba_unorm_srgb,Etc2_rgb8unorm,Etc2_rgb8unorm_srgb,Etc2_rgb8a1unorm,Etc2_rgb8a1unorm_srgb,Etc2_rgba8unorm,Etc2_rgba8unorm_srgb,Eac_r11unorm,Eac_r11snorm,Eac_rg11unorm,Eac_rg11snorm,Astc_4x4_unorm,Astc_4x4_unorm_srgb,Astc_5x4_unorm,Astc_5x4_unorm_srgb,Astc_5x5_unorm,Astc_5x5_unorm_srgb,Astc_6x5_unorm,Astc_6x5_unorm_srgb,Astc_6x6_unorm,Astc_6x6_unorm_srgb,Astc_8x5_unorm,Astc_8x5_unorm_srgb,Astc_8x6_unorm,Astc_8x6_unorm_srgb,Astc_8x8_unorm,Astc_8x8_unorm_srgb,Astc_10x5_unorm,Astc_10x5_unorm_srgb,Astc_10x6_unorm,Astc_10x6_unorm_srgb,Astc_10x8_unorm,Astc_10x8_unorm_srgb,Astc_10x10_unorm,Astc_10x10_unorm_srgb,Astc_12x10_unorm,Astc_12x10_unorm_srgb,Astc_12x12_unorm,Astc_12x12_unorm_srgb,};
 enum class GPUFeatureName {Atomic_vec2u_min_max,Core_features_and_limits,Depth_clip_control,Depth32float_stencil8,Texture_compression_bc,Texture_compression_bc_sliced_3d,Texture_compression_etc2,Texture_compression_astc,Texture_compression_astc_sliced_3d,Timestamp_query,Indirect_first_instance,Shader_f16,Rg11b10ufloat_renderable,Bgra8unorm_storage,Float32_filterable,Float32_blendable,Clip_distances,Dual_source_blending,Subgroups,Texture_formats_tier1,Texture_formats_tier2,Primitive_index,Texture_component_swizzle,Subgroup_size_control,Texture_compression_unaligned,};
+enum class GPUTextureDimension {Value_1d,Value_2d,Value_3d,};
+enum class GPUTextureViewDimension {Value_1d,Value_2d,Value_2d_array,Cube,Cube_array,Value_3d,};
+enum class GPUAddressMode {Clamp_to_edge,Repeat,Mirror_repeat,};
+enum class GPUFilterMode {Nearest,Linear,};
+enum class GPUMipmapFilterMode {Nearest,Linear,};
+enum class GPUCompareFunction {Never,Less,Equal,Less_equal,Greater,Not_equal,Greater_equal,Always,};
+enum class GPUBufferBindingType {Uniform,Storage,Read_only_storage,};
+enum class GPUSamplerBindingType {Filtering,Non_filtering,Comparison,};
+enum class GPUTextureSampleType {Float,Unfilterable_float,Depth,Sint,Uint,};
+enum class GPUStorageTextureAccess {Write_only,Read_only,Read_write,};
 enum class GPUAutoLayoutMode {Auto,};
 enum class GPUVertexStepMode {Vertex,Instance,};
 enum class GPUVertexFormat {Uint8,Uint8x2,Uint8x4,Sint8,Sint8x2,Sint8x4,Unorm8,Unorm8x2,Unorm8x4,Snorm8,Snorm8x2,Snorm8x4,Uint16,Uint16x2,Uint16x4,Sint16,Sint16x2,Sint16x4,Unorm16,Unorm16x2,Unorm16x4,Snorm16,Snorm16x2,Snorm16x4,Float16,Float16x2,Float16x4,Float32,Float32x2,Float32x3,Float32x4,Uint32,Uint32x2,Uint32x3,Uint32x4,Sint32,Sint32x2,Sint32x3,Sint32x4,Unorm10_10_10_2,Unorm8x4_bgra,Snorm10_10_10_2,};
@@ -35,7 +45,6 @@ enum class GPUPrimitiveTopology {Point_list,Line_list,Line_strip,Triangle_list,T
 enum class GPUIndexFormat {Uint16,Uint32,};
 enum class GPUFrontFace {Ccw,Cw,};
 enum class GPUCullMode {None,Front,Back,};
-enum class GPUCompareFunction {Never,Less,Equal,Less_equal,Greater,Not_equal,Greater_equal,Always,};
 enum class GPUStencilOperation {Keep,Zero,Replace,Invert,Increment_clamp,Decrement_clamp,Increment_wrap,Decrement_wrap,};
 enum class GPUBlendOperation {Add,Subtract,Reverse_subtract,Min,Max,};
 enum class GPUBlendFactor {Zero,One,Src,One_minus_src,Src_alpha,One_minus_src_alpha,Dst,One_minus_dst,Dst_alpha,One_minus_dst_alpha,Src_alpha_saturated,Constant,One_minus_constant,Src1,One_minus_src1,Src1_alpha,One_minus_src1_alpha,};
@@ -44,7 +53,6 @@ enum class GPUCompilationMessageType {Error,Warning,Info,};
 enum class PredefinedColorSpace {Srgb,Srgb_linear,Display_p3,Display_p3_linear,};
 enum class GPUCanvasToneMappingMode {Standard,Extended,};
 enum class GPUCanvasAlphaMode {Opaque,Premultiplied,};
-enum class GPUTextureViewDimension {Value_1d,Value_2d,Value_2d_array,Cube,Cube_array,Value_3d,};
 enum class GPUTextureAspect {All,Stencil_only,Depth_only,};
 enum class GPUBufferMapState {Unmapped,Pending,Mapped,};
 enum class GPULoadOp {Load,Clear,};
@@ -332,6 +340,162 @@ if(text->as_str()=="subgroup-size-control"_str)return Ok(wasmto::web::GPUFeature
 if(text->as_str()=="texture-compression-unaligned"_str)return Ok(wasmto::web::GPUFeatureName::Texture_compression_unaligned);
 }return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
 };
+template<> struct ValueCodec<wasmto::web::GPUTextureDimension> {
+static auto encode(wasmto::web::GPUTextureDimension value)->Result<JsValue,JsError>{
+switch(value){
+case wasmto::web::GPUTextureDimension::Value_1d:return Ok(JsValue::string("1d"_str));
+case wasmto::web::GPUTextureDimension::Value_2d:return Ok(JsValue::string("2d"_str));
+case wasmto::web::GPUTextureDimension::Value_3d:return Ok(JsValue::string("3d"_str));
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+static auto decode(JsValue value)->Result<wasmto::web::GPUTextureDimension,JsError>{auto text=value.as_string();
+if(text.is_some()){
+if(text->as_str()=="1d"_str)return Ok(wasmto::web::GPUTextureDimension::Value_1d);
+if(text->as_str()=="2d"_str)return Ok(wasmto::web::GPUTextureDimension::Value_2d);
+if(text->as_str()=="3d"_str)return Ok(wasmto::web::GPUTextureDimension::Value_3d);
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+};
+template<> struct ValueCodec<wasmto::web::GPUTextureViewDimension> {
+static auto encode(wasmto::web::GPUTextureViewDimension value)->Result<JsValue,JsError>{
+switch(value){
+case wasmto::web::GPUTextureViewDimension::Value_1d:return Ok(JsValue::string("1d"_str));
+case wasmto::web::GPUTextureViewDimension::Value_2d:return Ok(JsValue::string("2d"_str));
+case wasmto::web::GPUTextureViewDimension::Value_2d_array:return Ok(JsValue::string("2d-array"_str));
+case wasmto::web::GPUTextureViewDimension::Cube:return Ok(JsValue::string("cube"_str));
+case wasmto::web::GPUTextureViewDimension::Cube_array:return Ok(JsValue::string("cube-array"_str));
+case wasmto::web::GPUTextureViewDimension::Value_3d:return Ok(JsValue::string("3d"_str));
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+static auto decode(JsValue value)->Result<wasmto::web::GPUTextureViewDimension,JsError>{auto text=value.as_string();
+if(text.is_some()){
+if(text->as_str()=="1d"_str)return Ok(wasmto::web::GPUTextureViewDimension::Value_1d);
+if(text->as_str()=="2d"_str)return Ok(wasmto::web::GPUTextureViewDimension::Value_2d);
+if(text->as_str()=="2d-array"_str)return Ok(wasmto::web::GPUTextureViewDimension::Value_2d_array);
+if(text->as_str()=="cube"_str)return Ok(wasmto::web::GPUTextureViewDimension::Cube);
+if(text->as_str()=="cube-array"_str)return Ok(wasmto::web::GPUTextureViewDimension::Cube_array);
+if(text->as_str()=="3d"_str)return Ok(wasmto::web::GPUTextureViewDimension::Value_3d);
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+};
+template<> struct ValueCodec<wasmto::web::GPUAddressMode> {
+static auto encode(wasmto::web::GPUAddressMode value)->Result<JsValue,JsError>{
+switch(value){
+case wasmto::web::GPUAddressMode::Clamp_to_edge:return Ok(JsValue::string("clamp-to-edge"_str));
+case wasmto::web::GPUAddressMode::Repeat:return Ok(JsValue::string("repeat"_str));
+case wasmto::web::GPUAddressMode::Mirror_repeat:return Ok(JsValue::string("mirror-repeat"_str));
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+static auto decode(JsValue value)->Result<wasmto::web::GPUAddressMode,JsError>{auto text=value.as_string();
+if(text.is_some()){
+if(text->as_str()=="clamp-to-edge"_str)return Ok(wasmto::web::GPUAddressMode::Clamp_to_edge);
+if(text->as_str()=="repeat"_str)return Ok(wasmto::web::GPUAddressMode::Repeat);
+if(text->as_str()=="mirror-repeat"_str)return Ok(wasmto::web::GPUAddressMode::Mirror_repeat);
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+};
+template<> struct ValueCodec<wasmto::web::GPUFilterMode> {
+static auto encode(wasmto::web::GPUFilterMode value)->Result<JsValue,JsError>{
+switch(value){
+case wasmto::web::GPUFilterMode::Nearest:return Ok(JsValue::string("nearest"_str));
+case wasmto::web::GPUFilterMode::Linear:return Ok(JsValue::string("linear"_str));
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+static auto decode(JsValue value)->Result<wasmto::web::GPUFilterMode,JsError>{auto text=value.as_string();
+if(text.is_some()){
+if(text->as_str()=="nearest"_str)return Ok(wasmto::web::GPUFilterMode::Nearest);
+if(text->as_str()=="linear"_str)return Ok(wasmto::web::GPUFilterMode::Linear);
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+};
+template<> struct ValueCodec<wasmto::web::GPUMipmapFilterMode> {
+static auto encode(wasmto::web::GPUMipmapFilterMode value)->Result<JsValue,JsError>{
+switch(value){
+case wasmto::web::GPUMipmapFilterMode::Nearest:return Ok(JsValue::string("nearest"_str));
+case wasmto::web::GPUMipmapFilterMode::Linear:return Ok(JsValue::string("linear"_str));
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+static auto decode(JsValue value)->Result<wasmto::web::GPUMipmapFilterMode,JsError>{auto text=value.as_string();
+if(text.is_some()){
+if(text->as_str()=="nearest"_str)return Ok(wasmto::web::GPUMipmapFilterMode::Nearest);
+if(text->as_str()=="linear"_str)return Ok(wasmto::web::GPUMipmapFilterMode::Linear);
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+};
+template<> struct ValueCodec<wasmto::web::GPUCompareFunction> {
+static auto encode(wasmto::web::GPUCompareFunction value)->Result<JsValue,JsError>{
+switch(value){
+case wasmto::web::GPUCompareFunction::Never:return Ok(JsValue::string("never"_str));
+case wasmto::web::GPUCompareFunction::Less:return Ok(JsValue::string("less"_str));
+case wasmto::web::GPUCompareFunction::Equal:return Ok(JsValue::string("equal"_str));
+case wasmto::web::GPUCompareFunction::Less_equal:return Ok(JsValue::string("less-equal"_str));
+case wasmto::web::GPUCompareFunction::Greater:return Ok(JsValue::string("greater"_str));
+case wasmto::web::GPUCompareFunction::Not_equal:return Ok(JsValue::string("not-equal"_str));
+case wasmto::web::GPUCompareFunction::Greater_equal:return Ok(JsValue::string("greater-equal"_str));
+case wasmto::web::GPUCompareFunction::Always:return Ok(JsValue::string("always"_str));
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+static auto decode(JsValue value)->Result<wasmto::web::GPUCompareFunction,JsError>{auto text=value.as_string();
+if(text.is_some()){
+if(text->as_str()=="never"_str)return Ok(wasmto::web::GPUCompareFunction::Never);
+if(text->as_str()=="less"_str)return Ok(wasmto::web::GPUCompareFunction::Less);
+if(text->as_str()=="equal"_str)return Ok(wasmto::web::GPUCompareFunction::Equal);
+if(text->as_str()=="less-equal"_str)return Ok(wasmto::web::GPUCompareFunction::Less_equal);
+if(text->as_str()=="greater"_str)return Ok(wasmto::web::GPUCompareFunction::Greater);
+if(text->as_str()=="not-equal"_str)return Ok(wasmto::web::GPUCompareFunction::Not_equal);
+if(text->as_str()=="greater-equal"_str)return Ok(wasmto::web::GPUCompareFunction::Greater_equal);
+if(text->as_str()=="always"_str)return Ok(wasmto::web::GPUCompareFunction::Always);
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+};
+template<> struct ValueCodec<wasmto::web::GPUBufferBindingType> {
+static auto encode(wasmto::web::GPUBufferBindingType value)->Result<JsValue,JsError>{
+switch(value){
+case wasmto::web::GPUBufferBindingType::Uniform:return Ok(JsValue::string("uniform"_str));
+case wasmto::web::GPUBufferBindingType::Storage:return Ok(JsValue::string("storage"_str));
+case wasmto::web::GPUBufferBindingType::Read_only_storage:return Ok(JsValue::string("read-only-storage"_str));
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+static auto decode(JsValue value)->Result<wasmto::web::GPUBufferBindingType,JsError>{auto text=value.as_string();
+if(text.is_some()){
+if(text->as_str()=="uniform"_str)return Ok(wasmto::web::GPUBufferBindingType::Uniform);
+if(text->as_str()=="storage"_str)return Ok(wasmto::web::GPUBufferBindingType::Storage);
+if(text->as_str()=="read-only-storage"_str)return Ok(wasmto::web::GPUBufferBindingType::Read_only_storage);
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+};
+template<> struct ValueCodec<wasmto::web::GPUSamplerBindingType> {
+static auto encode(wasmto::web::GPUSamplerBindingType value)->Result<JsValue,JsError>{
+switch(value){
+case wasmto::web::GPUSamplerBindingType::Filtering:return Ok(JsValue::string("filtering"_str));
+case wasmto::web::GPUSamplerBindingType::Non_filtering:return Ok(JsValue::string("non-filtering"_str));
+case wasmto::web::GPUSamplerBindingType::Comparison:return Ok(JsValue::string("comparison"_str));
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+static auto decode(JsValue value)->Result<wasmto::web::GPUSamplerBindingType,JsError>{auto text=value.as_string();
+if(text.is_some()){
+if(text->as_str()=="filtering"_str)return Ok(wasmto::web::GPUSamplerBindingType::Filtering);
+if(text->as_str()=="non-filtering"_str)return Ok(wasmto::web::GPUSamplerBindingType::Non_filtering);
+if(text->as_str()=="comparison"_str)return Ok(wasmto::web::GPUSamplerBindingType::Comparison);
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+};
+template<> struct ValueCodec<wasmto::web::GPUTextureSampleType> {
+static auto encode(wasmto::web::GPUTextureSampleType value)->Result<JsValue,JsError>{
+switch(value){
+case wasmto::web::GPUTextureSampleType::Float:return Ok(JsValue::string("float"_str));
+case wasmto::web::GPUTextureSampleType::Unfilterable_float:return Ok(JsValue::string("unfilterable-float"_str));
+case wasmto::web::GPUTextureSampleType::Depth:return Ok(JsValue::string("depth"_str));
+case wasmto::web::GPUTextureSampleType::Sint:return Ok(JsValue::string("sint"_str));
+case wasmto::web::GPUTextureSampleType::Uint:return Ok(JsValue::string("uint"_str));
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+static auto decode(JsValue value)->Result<wasmto::web::GPUTextureSampleType,JsError>{auto text=value.as_string();
+if(text.is_some()){
+if(text->as_str()=="float"_str)return Ok(wasmto::web::GPUTextureSampleType::Float);
+if(text->as_str()=="unfilterable-float"_str)return Ok(wasmto::web::GPUTextureSampleType::Unfilterable_float);
+if(text->as_str()=="depth"_str)return Ok(wasmto::web::GPUTextureSampleType::Depth);
+if(text->as_str()=="sint"_str)return Ok(wasmto::web::GPUTextureSampleType::Sint);
+if(text->as_str()=="uint"_str)return Ok(wasmto::web::GPUTextureSampleType::Uint);
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+};
+template<> struct ValueCodec<wasmto::web::GPUStorageTextureAccess> {
+static auto encode(wasmto::web::GPUStorageTextureAccess value)->Result<JsValue,JsError>{
+switch(value){
+case wasmto::web::GPUStorageTextureAccess::Write_only:return Ok(JsValue::string("write-only"_str));
+case wasmto::web::GPUStorageTextureAccess::Read_only:return Ok(JsValue::string("read-only"_str));
+case wasmto::web::GPUStorageTextureAccess::Read_write:return Ok(JsValue::string("read-write"_str));
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+static auto decode(JsValue value)->Result<wasmto::web::GPUStorageTextureAccess,JsError>{auto text=value.as_string();
+if(text.is_some()){
+if(text->as_str()=="write-only"_str)return Ok(wasmto::web::GPUStorageTextureAccess::Write_only);
+if(text->as_str()=="read-only"_str)return Ok(wasmto::web::GPUStorageTextureAccess::Read_only);
+if(text->as_str()=="read-write"_str)return Ok(wasmto::web::GPUStorageTextureAccess::Read_write);
+}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
+};
 template<> struct ValueCodec<wasmto::web::GPUAutoLayoutMode> {
 static auto encode(wasmto::web::GPUAutoLayoutMode value)->Result<JsValue,JsError>{
 switch(value){
@@ -502,30 +666,6 @@ if(text->as_str()=="front"_str)return Ok(wasmto::web::GPUCullMode::Front);
 if(text->as_str()=="back"_str)return Ok(wasmto::web::GPUCullMode::Back);
 }return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
 };
-template<> struct ValueCodec<wasmto::web::GPUCompareFunction> {
-static auto encode(wasmto::web::GPUCompareFunction value)->Result<JsValue,JsError>{
-switch(value){
-case wasmto::web::GPUCompareFunction::Never:return Ok(JsValue::string("never"_str));
-case wasmto::web::GPUCompareFunction::Less:return Ok(JsValue::string("less"_str));
-case wasmto::web::GPUCompareFunction::Equal:return Ok(JsValue::string("equal"_str));
-case wasmto::web::GPUCompareFunction::Less_equal:return Ok(JsValue::string("less-equal"_str));
-case wasmto::web::GPUCompareFunction::Greater:return Ok(JsValue::string("greater"_str));
-case wasmto::web::GPUCompareFunction::Not_equal:return Ok(JsValue::string("not-equal"_str));
-case wasmto::web::GPUCompareFunction::Greater_equal:return Ok(JsValue::string("greater-equal"_str));
-case wasmto::web::GPUCompareFunction::Always:return Ok(JsValue::string("always"_str));
-}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
-static auto decode(JsValue value)->Result<wasmto::web::GPUCompareFunction,JsError>{auto text=value.as_string();
-if(text.is_some()){
-if(text->as_str()=="never"_str)return Ok(wasmto::web::GPUCompareFunction::Never);
-if(text->as_str()=="less"_str)return Ok(wasmto::web::GPUCompareFunction::Less);
-if(text->as_str()=="equal"_str)return Ok(wasmto::web::GPUCompareFunction::Equal);
-if(text->as_str()=="less-equal"_str)return Ok(wasmto::web::GPUCompareFunction::Less_equal);
-if(text->as_str()=="greater"_str)return Ok(wasmto::web::GPUCompareFunction::Greater);
-if(text->as_str()=="not-equal"_str)return Ok(wasmto::web::GPUCompareFunction::Not_equal);
-if(text->as_str()=="greater-equal"_str)return Ok(wasmto::web::GPUCompareFunction::Greater_equal);
-if(text->as_str()=="always"_str)return Ok(wasmto::web::GPUCompareFunction::Always);
-}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
-};
 template<> struct ValueCodec<wasmto::web::GPUStencilOperation> {
 static auto encode(wasmto::web::GPUStencilOperation value)->Result<JsValue,JsError>{
 switch(value){
@@ -678,26 +818,6 @@ if(text->as_str()=="opaque"_str)return Ok(wasmto::web::GPUCanvasAlphaMode::Opaqu
 if(text->as_str()=="premultiplied"_str)return Ok(wasmto::web::GPUCanvasAlphaMode::Premultiplied);
 }return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
 };
-template<> struct ValueCodec<wasmto::web::GPUTextureViewDimension> {
-static auto encode(wasmto::web::GPUTextureViewDimension value)->Result<JsValue,JsError>{
-switch(value){
-case wasmto::web::GPUTextureViewDimension::Value_1d:return Ok(JsValue::string("1d"_str));
-case wasmto::web::GPUTextureViewDimension::Value_2d:return Ok(JsValue::string("2d"_str));
-case wasmto::web::GPUTextureViewDimension::Value_2d_array:return Ok(JsValue::string("2d-array"_str));
-case wasmto::web::GPUTextureViewDimension::Cube:return Ok(JsValue::string("cube"_str));
-case wasmto::web::GPUTextureViewDimension::Cube_array:return Ok(JsValue::string("cube-array"_str));
-case wasmto::web::GPUTextureViewDimension::Value_3d:return Ok(JsValue::string("3d"_str));
-}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
-static auto decode(JsValue value)->Result<wasmto::web::GPUTextureViewDimension,JsError>{auto text=value.as_string();
-if(text.is_some()){
-if(text->as_str()=="1d"_str)return Ok(wasmto::web::GPUTextureViewDimension::Value_1d);
-if(text->as_str()=="2d"_str)return Ok(wasmto::web::GPUTextureViewDimension::Value_2d);
-if(text->as_str()=="2d-array"_str)return Ok(wasmto::web::GPUTextureViewDimension::Value_2d_array);
-if(text->as_str()=="cube"_str)return Ok(wasmto::web::GPUTextureViewDimension::Cube);
-if(text->as_str()=="cube-array"_str)return Ok(wasmto::web::GPUTextureViewDimension::Cube_array);
-if(text->as_str()=="3d"_str)return Ok(wasmto::web::GPUTextureViewDimension::Value_3d);
-}return Err(JsError(JsValue::error("Unknown WebIDL enum value"_str)));}
-};
 template<> struct ValueCodec<wasmto::web::GPUTextureAspect> {
 static auto encode(wasmto::web::GPUTextureAspect value)->Result<JsValue,JsError>{
 switch(value){
@@ -767,6 +887,16 @@ export namespace wasmto::web {
 inline auto convert_gpu_power_preference(ref<str> value)->GPUPowerPreference {return wasmto::decode_js_value<GPUPowerPreference>(JsValue::string(value)).unwrap();}
 inline auto convert_gpu_texture_format(ref<str> value)->GPUTextureFormat {return wasmto::decode_js_value<GPUTextureFormat>(JsValue::string(value)).unwrap();}
 inline auto convert_gpu_feature_name(ref<str> value)->GPUFeatureName {return wasmto::decode_js_value<GPUFeatureName>(JsValue::string(value)).unwrap();}
+inline auto convert_gpu_texture_dimension(ref<str> value)->GPUTextureDimension {return wasmto::decode_js_value<GPUTextureDimension>(JsValue::string(value)).unwrap();}
+inline auto convert_gpu_texture_view_dimension(ref<str> value)->GPUTextureViewDimension {return wasmto::decode_js_value<GPUTextureViewDimension>(JsValue::string(value)).unwrap();}
+inline auto convert_gpu_address_mode(ref<str> value)->GPUAddressMode {return wasmto::decode_js_value<GPUAddressMode>(JsValue::string(value)).unwrap();}
+inline auto convert_gpu_filter_mode(ref<str> value)->GPUFilterMode {return wasmto::decode_js_value<GPUFilterMode>(JsValue::string(value)).unwrap();}
+inline auto convert_gpu_mipmap_filter_mode(ref<str> value)->GPUMipmapFilterMode {return wasmto::decode_js_value<GPUMipmapFilterMode>(JsValue::string(value)).unwrap();}
+inline auto convert_gpu_compare_function(ref<str> value)->GPUCompareFunction {return wasmto::decode_js_value<GPUCompareFunction>(JsValue::string(value)).unwrap();}
+inline auto convert_gpu_buffer_binding_type(ref<str> value)->GPUBufferBindingType {return wasmto::decode_js_value<GPUBufferBindingType>(JsValue::string(value)).unwrap();}
+inline auto convert_gpu_sampler_binding_type(ref<str> value)->GPUSamplerBindingType {return wasmto::decode_js_value<GPUSamplerBindingType>(JsValue::string(value)).unwrap();}
+inline auto convert_gpu_texture_sample_type(ref<str> value)->GPUTextureSampleType {return wasmto::decode_js_value<GPUTextureSampleType>(JsValue::string(value)).unwrap();}
+inline auto convert_gpu_storage_texture_access(ref<str> value)->GPUStorageTextureAccess {return wasmto::decode_js_value<GPUStorageTextureAccess>(JsValue::string(value)).unwrap();}
 inline auto convert_gpu_auto_layout_mode(ref<str> value)->GPUAutoLayoutMode {return wasmto::decode_js_value<GPUAutoLayoutMode>(JsValue::string(value)).unwrap();}
 inline auto convert_gpu_vertex_step_mode(ref<str> value)->GPUVertexStepMode {return wasmto::decode_js_value<GPUVertexStepMode>(JsValue::string(value)).unwrap();}
 inline auto convert_gpu_vertex_format(ref<str> value)->GPUVertexFormat {return wasmto::decode_js_value<GPUVertexFormat>(JsValue::string(value)).unwrap();}
@@ -774,7 +904,6 @@ inline auto convert_gpu_primitive_topology(ref<str> value)->GPUPrimitiveTopology
 inline auto convert_gpu_index_format(ref<str> value)->GPUIndexFormat {return wasmto::decode_js_value<GPUIndexFormat>(JsValue::string(value)).unwrap();}
 inline auto convert_gpu_front_face(ref<str> value)->GPUFrontFace {return wasmto::decode_js_value<GPUFrontFace>(JsValue::string(value)).unwrap();}
 inline auto convert_gpu_cull_mode(ref<str> value)->GPUCullMode {return wasmto::decode_js_value<GPUCullMode>(JsValue::string(value)).unwrap();}
-inline auto convert_gpu_compare_function(ref<str> value)->GPUCompareFunction {return wasmto::decode_js_value<GPUCompareFunction>(JsValue::string(value)).unwrap();}
 inline auto convert_gpu_stencil_operation(ref<str> value)->GPUStencilOperation {return wasmto::decode_js_value<GPUStencilOperation>(JsValue::string(value)).unwrap();}
 inline auto convert_gpu_blend_operation(ref<str> value)->GPUBlendOperation {return wasmto::decode_js_value<GPUBlendOperation>(JsValue::string(value)).unwrap();}
 inline auto convert_gpu_blend_factor(ref<str> value)->GPUBlendFactor {return wasmto::decode_js_value<GPUBlendFactor>(JsValue::string(value)).unwrap();}
@@ -783,7 +912,6 @@ inline auto convert_gpu_compilation_message_type(ref<str> value)->GPUCompilation
 inline auto convert_predefined_color_space(ref<str> value)->PredefinedColorSpace {return wasmto::decode_js_value<PredefinedColorSpace>(JsValue::string(value)).unwrap();}
 inline auto convert_gpu_canvas_tone_mapping_mode(ref<str> value)->GPUCanvasToneMappingMode {return wasmto::decode_js_value<GPUCanvasToneMappingMode>(JsValue::string(value)).unwrap();}
 inline auto convert_gpu_canvas_alpha_mode(ref<str> value)->GPUCanvasAlphaMode {return wasmto::decode_js_value<GPUCanvasAlphaMode>(JsValue::string(value)).unwrap();}
-inline auto convert_gpu_texture_view_dimension(ref<str> value)->GPUTextureViewDimension {return wasmto::decode_js_value<GPUTextureViewDimension>(JsValue::string(value)).unwrap();}
 inline auto convert_gpu_texture_aspect(ref<str> value)->GPUTextureAspect {return wasmto::decode_js_value<GPUTextureAspect>(JsValue::string(value)).unwrap();}
 inline auto convert_gpu_buffer_map_state(ref<str> value)->GPUBufferMapState {return wasmto::decode_js_value<GPUBufferMapState>(JsValue::string(value)).unwrap();}
 inline auto convert_gpu_load_op(ref<str> value)->GPULoadOp {return wasmto::decode_js_value<GPULoadOp>(JsValue::string(value)).unwrap();}
@@ -793,6 +921,17 @@ class GPURequestAdapterOptions;
 class GPUQueueDescriptor;
 class GPUDeviceDescriptor;
 class GPUBufferDescriptor;
+class GPUExtent3DDict;
+class GPUTextureDescriptor;
+class GPUSamplerDescriptor;
+class GPUBufferBindingLayout;
+class GPUSamplerBindingLayout;
+class GPUTextureBindingLayout;
+class GPUStorageTextureBindingLayout;
+class GPUExternalTextureBindingLayout;
+class GPUBindGroupLayoutEntry;
+class GPUBindGroupLayoutDescriptor;
+class GPUPipelineLayoutDescriptor;
 class GPUShaderModuleCompilationHint;
 class GPUShaderModuleDescriptor;
 class GPUVertexAttribute;
@@ -816,6 +955,9 @@ class GPUCommandEncoderDescriptor;
 class GPUCanvasToneMapping;
 class GPUCanvasConfiguration;
 class GPUTextureViewDescriptor;
+class GPUOrigin3DDict;
+class GPUTexelCopyTextureInfo;
+class GPUTexelCopyBufferLayout;
 class GPUColorDict;
 class GPURenderPassColorAttachment;
 class GPURenderPassDepthStencilAttachment;
@@ -823,6 +965,7 @@ class GPURenderPassTimestampWrites;
 class GPURenderPassDescriptor;
 class GPUComputePassTimestampWrites;
 class GPUComputePassDescriptor;
+class GPUTexelCopyBufferInfo;
 class GPUCommandBufferDescriptor;
 class GPU;
 struct GPUTag;
@@ -896,10 +1039,22 @@ auto webgpu_gpu_supported_limits_max_buffer_size(JsValue receiver)->Result<f64,J
 auto webgpu_gpu_supported_limits_max_storage_buffer_binding_size(JsValue receiver)->Result<f64,JsError>;
 [[wasmto::bindgen(import, method, getter, js_name("maxComputeWorkgroupsPerDimension"))]]
 auto webgpu_gpu_supported_limits_max_compute_workgroups_per_dimension(JsValue receiver)->Result<u32,JsError>;
+[[wasmto::bindgen(import, method, getter, js_name("features"))]]
+auto webgpu_gpu_device_features(JsValue receiver)->Result<JsValue,JsError>;
+[[wasmto::bindgen(import, method, getter, js_name("limits"))]]
+auto webgpu_gpu_device_limits(JsValue receiver)->Result<JsValue,JsError>;
 [[wasmto::bindgen(import, method, getter, js_name("queue"))]]
 auto webgpu_gpu_device_queue(JsValue receiver)->Result<JsValue,JsError>;
 [[wasmto::bindgen(import, method, js_name("createBuffer"))]]
 auto webgpu_gpu_device_create_buffer(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
+[[wasmto::bindgen(import, method, js_name("createTexture"))]]
+auto webgpu_gpu_device_create_texture(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
+[[wasmto::bindgen(import, method, js_name("createSampler"))]]
+auto webgpu_gpu_device_create_sampler(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
+[[wasmto::bindgen(import, method, js_name("createBindGroupLayout"))]]
+auto webgpu_gpu_device_create_bind_group_layout(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
+[[wasmto::bindgen(import, method, js_name("createPipelineLayout"))]]
+auto webgpu_gpu_device_create_pipeline_layout(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
 [[wasmto::bindgen(import, method, js_name("createShaderModule"))]]
 auto webgpu_gpu_device_create_shader_module(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
 [[wasmto::bindgen(import, method, js_name("createRenderPipeline"))]]
@@ -982,22 +1137,40 @@ auto webgpu_gpu_queue_write_buffer_bytes(JsValue receiver,JsValue buffer,f64 buf
 auto webgpu_gpu_queue_write_buffer_f32(JsValue receiver,JsValue buffer,f64 bufferOffset,slice<f32> data,f64 dataOffset,JsValue size)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("writeBuffer"))]]
 auto webgpu_gpu_queue_write_buffer_u32(JsValue receiver,JsValue buffer,f64 bufferOffset,slice<u32> data,f64 dataOffset,JsValue size)->Result<empty,JsError>;
+[[wasmto::bindgen(import, method, js_name("writeTexture"))]]
+auto webgpu_gpu_queue_write_texture_bytes(JsValue receiver,JsValue destination,wasmto::BorrowedBytes data,JsValue dataLayout,JsValue size)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("beginRenderPass"))]]
 auto webgpu_gpu_command_encoder_begin_render_pass(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
 [[wasmto::bindgen(import, method, js_name("beginComputePass"))]]
 auto webgpu_gpu_command_encoder_begin_compute_pass(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
 [[wasmto::bindgen(import, method, js_name("copyBufferToBuffer"))]]
 auto webgpu_gpu_command_encoder_copy_buffer_to_buffer(JsValue receiver,JsValue source,f64 sourceOffset,JsValue destination,f64 destinationOffset,JsValue size)->Result<empty,JsError>;
+[[wasmto::bindgen(import, method, js_name("copyBufferToTexture"))]]
+auto webgpu_gpu_command_encoder_copy_buffer_to_texture(JsValue receiver,JsValue source,JsValue destination,JsValue copySize)->Result<empty,JsError>;
+[[wasmto::bindgen(import, method, js_name("copyTextureToBuffer"))]]
+auto webgpu_gpu_command_encoder_copy_texture_to_buffer(JsValue receiver,JsValue source,JsValue destination,JsValue copySize)->Result<empty,JsError>;
+[[wasmto::bindgen(import, method, js_name("copyTextureToTexture"))]]
+auto webgpu_gpu_command_encoder_copy_texture_to_texture(JsValue receiver,JsValue source,JsValue destination,JsValue copySize)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("finish"))]]
 auto webgpu_gpu_command_encoder_finish(JsValue receiver,JsValue descriptor)->Result<JsValue,JsError>;
 [[wasmto::bindgen(import, method, js_name("setPipeline"))]]
 auto webgpu_gpu_render_pass_encoder_set_pipeline(JsValue receiver,JsValue pipeline)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("setBindGroup"))]]
 auto webgpu_gpu_render_pass_encoder_set_bind_group(JsValue receiver,u32 index,JsValue bindGroup,JsValue dynamicOffsets)->Result<empty,JsError>;
+[[wasmto::bindgen(import, method, js_name("setViewport"))]]
+auto webgpu_gpu_render_pass_encoder_set_viewport(JsValue receiver,f32 x,f32 y,f32 width,f32 height,f32 minDepth,f32 maxDepth)->Result<empty,JsError>;
+[[wasmto::bindgen(import, method, js_name("setScissorRect"))]]
+auto webgpu_gpu_render_pass_encoder_set_scissor_rect(JsValue receiver,u32 x,u32 y,u32 width,u32 height)->Result<empty,JsError>;
+[[wasmto::bindgen(import, method, js_name("setStencilReference"))]]
+auto webgpu_gpu_render_pass_encoder_set_stencil_reference(JsValue receiver,u32 reference)->Result<empty,JsError>;
+[[wasmto::bindgen(import, method, js_name("setIndexBuffer"))]]
+auto webgpu_gpu_render_pass_encoder_set_index_buffer(JsValue receiver,JsValue buffer,JsValue indexFormat,f64 offset,JsValue size)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("setVertexBuffer"))]]
 auto webgpu_gpu_render_pass_encoder_set_vertex_buffer(JsValue receiver,u32 slot,JsValue buffer,f64 offset,JsValue size)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("draw"))]]
 auto webgpu_gpu_render_pass_encoder_draw(JsValue receiver,u32 vertexCount,u32 instanceCount,u32 firstVertex,u32 firstInstance)->Result<empty,JsError>;
+[[wasmto::bindgen(import, method, js_name("drawIndexed"))]]
+auto webgpu_gpu_render_pass_encoder_draw_indexed(JsValue receiver,u32 indexCount,u32 instanceCount,u32 firstIndex,i32 baseVertex,u32 firstInstance)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("end"))]]
 auto webgpu_gpu_render_pass_encoder_end(JsValue receiver)->Result<empty,JsError>;
 [[wasmto::bindgen(import, method, js_name("setPipeline"))]]
@@ -1079,8 +1252,14 @@ static auto from_raw(u32 value)->GPUDevice {return GPUDevice(JsValue::from_raw(v
 auto raw()const->u32{return value_.raw();}
 auto value()const->const JsValue&{return value_;}
 auto into_value()->JsValue{return rstd::move(value_);}
+auto features()const->Result<GPUSupportedFeatures,JsError>;
+auto limits()const->Result<GPUSupportedLimits,JsError>;
 auto queue()const->Result<GPUQueue,JsError>;
 auto create_buffer(const GPUBufferDescriptor& descriptor)const->Result<GPUBuffer,JsError>;
+auto create_texture(const GPUTextureDescriptor& descriptor)const->Result<GPUTexture,JsError>;
+auto create_sampler(const GPUSamplerDescriptor& descriptor)const->Result<GPUSampler,JsError>;
+auto create_bind_group_layout(const GPUBindGroupLayoutDescriptor& descriptor)const->Result<GPUBindGroupLayout,JsError>;
+auto create_pipeline_layout(const GPUPipelineLayoutDescriptor& descriptor)const->Result<GPUPipelineLayout,JsError>;
 auto create_shader_module(const GPUShaderModuleDescriptor& descriptor)const->Result<GPUShaderModule,JsError>;
 auto create_render_pipeline(const GPURenderPipelineDescriptor& descriptor)const->Result<GPURenderPipeline,JsError>;
 auto create_compute_pipeline(const GPUComputePipelineDescriptor& descriptor)const->Result<GPUComputePipeline,JsError>;
@@ -1221,6 +1400,7 @@ auto on_submitted_work_done()const->Result<Promise<empty>,JsError>;
 auto write_buffer_bytes(const GPUBuffer& buffer,u64 bufferOffset,slice<byte> data,u64 dataOffset,const Option<u64>& size)const->Result<empty,JsError>;
 auto write_buffer_f32(const GPUBuffer& buffer,u64 bufferOffset,slice<f32> data,u64 dataOffset,const Option<u64>& size)const->Result<empty,JsError>;
 auto write_buffer_u32(const GPUBuffer& buffer,u64 bufferOffset,slice<u32> data,u64 dataOffset,const Option<u64>& size)const->Result<empty,JsError>;
+auto write_texture_bytes(const GPUTexelCopyTextureInfo& destination,slice<byte> data,const GPUTexelCopyBufferLayout& dataLayout,const wasmto::Union<Vec<u32>,GPUExtent3DDict>& size)const->Result<empty,JsError>;
 private:
 JsValue value_;
 };
@@ -1235,6 +1415,9 @@ auto into_value()->JsValue{return rstd::move(value_);}
 auto begin_render_pass(const GPURenderPassDescriptor& descriptor)const->Result<GPURenderPassEncoder,JsError>;
 auto begin_compute_pass(const GPUComputePassDescriptor& descriptor)const->Result<GPUComputePassEncoder,JsError>;
 auto copy_buffer_to_buffer(const GPUBuffer& source,u64 sourceOffset,const GPUBuffer& destination,u64 destinationOffset,const Option<u64>& size)const->Result<empty,JsError>;
+auto copy_buffer_to_texture(const GPUTexelCopyBufferInfo& source,const GPUTexelCopyTextureInfo& destination,const wasmto::Union<Vec<u32>,GPUExtent3DDict>& copySize)const->Result<empty,JsError>;
+auto copy_texture_to_buffer(const GPUTexelCopyTextureInfo& source,const GPUTexelCopyBufferInfo& destination,const wasmto::Union<Vec<u32>,GPUExtent3DDict>& copySize)const->Result<empty,JsError>;
+auto copy_texture_to_texture(const GPUTexelCopyTextureInfo& source,const GPUTexelCopyTextureInfo& destination,const wasmto::Union<Vec<u32>,GPUExtent3DDict>& copySize)const->Result<empty,JsError>;
 auto finish(const GPUCommandBufferDescriptor& descriptor)const->Result<GPUCommandBuffer,JsError>;
 private:
 JsValue value_;
@@ -1249,8 +1432,13 @@ auto value()const->const JsValue&{return value_;}
 auto into_value()->JsValue{return rstd::move(value_);}
 auto set_pipeline(const GPURenderPipeline& pipeline)const->Result<empty,JsError>;
 auto set_bind_group(u32 index,const Option<GPUBindGroup>& bindGroup,slice<u32> dynamicOffsets)const->Result<empty,JsError>;
+auto set_viewport(f32 x,f32 y,f32 width,f32 height,f32 minDepth,f32 maxDepth)const->Result<empty,JsError>;
+auto set_scissor_rect(u32 x,u32 y,u32 width,u32 height)const->Result<empty,JsError>;
+auto set_stencil_reference(u32 reference)const->Result<empty,JsError>;
+auto set_index_buffer(const GPUBuffer& buffer,GPUIndexFormat indexFormat,u64 offset,const Option<u64>& size)const->Result<empty,JsError>;
 auto set_vertex_buffer(u32 slot,const Option<GPUBuffer>& buffer,u64 offset,const Option<u64>& size)const->Result<empty,JsError>;
 auto draw(u32 vertexCount,u32 instanceCount,u32 firstVertex,u32 firstInstance)const->Result<empty,JsError>;
+auto draw_indexed(u32 indexCount,u32 instanceCount,u32 firstIndex,i32 baseVertex,u32 firstInstance)const->Result<empty,JsError>;
 auto end()const->Result<empty,JsError>;
 private:
 JsValue value_;
@@ -1470,6 +1658,449 @@ Option<String> label_{};
 Option<u64> size_{};
 Option<u32> usage_{};
 Option<bool> mapped_at_creation_{};
+};
+class GPUExtent3DDict {
+public:
+auto width(u32 value)->GPUExtent3DDict& {width_=Some(rstd::move(value));return *this;}
+auto width_value()const->const Option<u32>& {return width_;}
+auto height(u32 value)->GPUExtent3DDict& {height_=Some(rstd::move(value));return *this;}
+auto height_value()const->const Option<u32>& {return height_;}
+auto depth_or_array_layers(u32 value)->GPUExtent3DDict& {depth_or_array_layers_=Some(rstd::move(value));return *this;}
+auto depth_or_array_layers_value()const->const Option<u32>& {return depth_or_array_layers_;}
+auto try_to_value()const->Result<JsValue,JsError> {auto output=JsValue::object();
+if(width_.is_none())return Err(JsError(JsValue::error("Missing required field GPUExtent3DDict.width"_str)));
+if(width_.is_some()){
+auto encoded_width=wasmto::encode_js_value(*width_);
+if(encoded_width.is_err())return Err(rstd::move(encoded_width).unwrap_err());
+output.set_property("width"_str,*encoded_width);
+}
+if(height_.is_some()){
+auto encoded_height=wasmto::encode_js_value(*height_);
+if(encoded_height.is_err())return Err(rstd::move(encoded_height).unwrap_err());
+output.set_property("height"_str,*encoded_height);
+}
+if(depth_or_array_layers_.is_some()){
+auto encoded_depth_or_array_layers=wasmto::encode_js_value(*depth_or_array_layers_);
+if(encoded_depth_or_array_layers.is_err())return Err(rstd::move(encoded_depth_or_array_layers).unwrap_err());
+output.set_property("depthOrArrayLayers"_str,*encoded_depth_or_array_layers);
+}
+return Ok(rstd::move(output));}
+private:
+Option<u32> width_{};
+Option<u32> height_{};
+Option<u32> depth_or_array_layers_{};
+};
+class GPUTextureDescriptor {
+public:
+auto label(String value)->GPUTextureDescriptor& {label_=Some(rstd::move(value));return *this;}
+auto label(ref<str> value)->GPUTextureDescriptor& {return label(String::make(value));}
+auto label_value()const->const Option<String>& {return label_;}
+using Size=wasmto::Union<Vec<u32>,GPUExtent3DDict>;
+auto size(wasmto::Union<Vec<u32>,GPUExtent3DDict> value)->GPUTextureDescriptor& {size_=Some(rstd::move(value));return *this;}
+auto size_value()const->const Option<wasmto::Union<Vec<u32>,GPUExtent3DDict>>& {return size_;}
+auto mip_level_count(u32 value)->GPUTextureDescriptor& {mip_level_count_=Some(rstd::move(value));return *this;}
+auto mip_level_count_value()const->const Option<u32>& {return mip_level_count_;}
+auto sample_count(u32 value)->GPUTextureDescriptor& {sample_count_=Some(rstd::move(value));return *this;}
+auto sample_count_value()const->const Option<u32>& {return sample_count_;}
+auto dimension(GPUTextureDimension value)->GPUTextureDescriptor& {dimension_=Some(rstd::move(value));return *this;}
+auto dimension_value()const->const Option<GPUTextureDimension>& {return dimension_;}
+auto format(GPUTextureFormat value)->GPUTextureDescriptor& {format_=Some(rstd::move(value));return *this;}
+auto format_value()const->const Option<GPUTextureFormat>& {return format_;}
+auto usage(u32 value)->GPUTextureDescriptor& {usage_=Some(rstd::move(value));return *this;}
+auto usage_value()const->const Option<u32>& {return usage_;}
+using ViewFormats=Vec<GPUTextureFormat>;
+auto view_formats(Vec<GPUTextureFormat> value)->GPUTextureDescriptor& {view_formats_=Some(rstd::move(value));return *this;}
+auto view_formats_value()const->const Option<Vec<GPUTextureFormat>>& {return view_formats_;}
+auto texture_binding_view_dimension(GPUTextureViewDimension value)->GPUTextureDescriptor& {texture_binding_view_dimension_=Some(rstd::move(value));return *this;}
+auto texture_binding_view_dimension_value()const->const Option<GPUTextureViewDimension>& {return texture_binding_view_dimension_;}
+auto try_to_value()const->Result<JsValue,JsError> {auto output=JsValue::object();
+if(label_.is_some()){
+auto encoded_label=wasmto::encode_js_value(*label_);
+if(encoded_label.is_err())return Err(rstd::move(encoded_label).unwrap_err());
+output.set_property("label"_str,*encoded_label);
+}
+if(size_.is_none())return Err(JsError(JsValue::error("Missing required field GPUTextureDescriptor.size"_str)));
+if(size_.is_some()){
+auto encoded_size=wasmto::encode_js_value(*size_);
+if(encoded_size.is_err())return Err(rstd::move(encoded_size).unwrap_err());
+output.set_property("size"_str,*encoded_size);
+}
+if(mip_level_count_.is_some()){
+auto encoded_mip_level_count=wasmto::encode_js_value(*mip_level_count_);
+if(encoded_mip_level_count.is_err())return Err(rstd::move(encoded_mip_level_count).unwrap_err());
+output.set_property("mipLevelCount"_str,*encoded_mip_level_count);
+}
+if(sample_count_.is_some()){
+auto encoded_sample_count=wasmto::encode_js_value(*sample_count_);
+if(encoded_sample_count.is_err())return Err(rstd::move(encoded_sample_count).unwrap_err());
+output.set_property("sampleCount"_str,*encoded_sample_count);
+}
+if(dimension_.is_some()){
+auto encoded_dimension=wasmto::encode_js_value(*dimension_);
+if(encoded_dimension.is_err())return Err(rstd::move(encoded_dimension).unwrap_err());
+output.set_property("dimension"_str,*encoded_dimension);
+}
+if(format_.is_none())return Err(JsError(JsValue::error("Missing required field GPUTextureDescriptor.format"_str)));
+if(format_.is_some()){
+auto encoded_format=wasmto::encode_js_value(*format_);
+if(encoded_format.is_err())return Err(rstd::move(encoded_format).unwrap_err());
+output.set_property("format"_str,*encoded_format);
+}
+if(usage_.is_none())return Err(JsError(JsValue::error("Missing required field GPUTextureDescriptor.usage"_str)));
+if(usage_.is_some()){
+auto encoded_usage=wasmto::encode_js_value(*usage_);
+if(encoded_usage.is_err())return Err(rstd::move(encoded_usage).unwrap_err());
+output.set_property("usage"_str,*encoded_usage);
+}
+if(view_formats_.is_some()){
+auto encoded_view_formats=wasmto::encode_js_value(*view_formats_);
+if(encoded_view_formats.is_err())return Err(rstd::move(encoded_view_formats).unwrap_err());
+output.set_property("viewFormats"_str,*encoded_view_formats);
+}
+if(texture_binding_view_dimension_.is_some()){
+auto encoded_texture_binding_view_dimension=wasmto::encode_js_value(*texture_binding_view_dimension_);
+if(encoded_texture_binding_view_dimension.is_err())return Err(rstd::move(encoded_texture_binding_view_dimension).unwrap_err());
+output.set_property("textureBindingViewDimension"_str,*encoded_texture_binding_view_dimension);
+}
+return Ok(rstd::move(output));}
+private:
+Option<String> label_{};
+Option<wasmto::Union<Vec<u32>,GPUExtent3DDict>> size_{};
+Option<u32> mip_level_count_{};
+Option<u32> sample_count_{};
+Option<GPUTextureDimension> dimension_{};
+Option<GPUTextureFormat> format_{};
+Option<u32> usage_{};
+Option<Vec<GPUTextureFormat>> view_formats_{};
+Option<GPUTextureViewDimension> texture_binding_view_dimension_{};
+};
+class GPUSamplerDescriptor {
+public:
+auto label(String value)->GPUSamplerDescriptor& {label_=Some(rstd::move(value));return *this;}
+auto label(ref<str> value)->GPUSamplerDescriptor& {return label(String::make(value));}
+auto label_value()const->const Option<String>& {return label_;}
+auto address_mode_u(GPUAddressMode value)->GPUSamplerDescriptor& {address_mode_u_=Some(rstd::move(value));return *this;}
+auto address_mode_u_value()const->const Option<GPUAddressMode>& {return address_mode_u_;}
+auto address_mode_v(GPUAddressMode value)->GPUSamplerDescriptor& {address_mode_v_=Some(rstd::move(value));return *this;}
+auto address_mode_v_value()const->const Option<GPUAddressMode>& {return address_mode_v_;}
+auto address_mode_w(GPUAddressMode value)->GPUSamplerDescriptor& {address_mode_w_=Some(rstd::move(value));return *this;}
+auto address_mode_w_value()const->const Option<GPUAddressMode>& {return address_mode_w_;}
+auto mag_filter(GPUFilterMode value)->GPUSamplerDescriptor& {mag_filter_=Some(rstd::move(value));return *this;}
+auto mag_filter_value()const->const Option<GPUFilterMode>& {return mag_filter_;}
+auto min_filter(GPUFilterMode value)->GPUSamplerDescriptor& {min_filter_=Some(rstd::move(value));return *this;}
+auto min_filter_value()const->const Option<GPUFilterMode>& {return min_filter_;}
+auto mipmap_filter(GPUMipmapFilterMode value)->GPUSamplerDescriptor& {mipmap_filter_=Some(rstd::move(value));return *this;}
+auto mipmap_filter_value()const->const Option<GPUMipmapFilterMode>& {return mipmap_filter_;}
+auto lod_min_clamp(f32 value)->GPUSamplerDescriptor& {lod_min_clamp_=Some(rstd::move(value));return *this;}
+auto lod_min_clamp_value()const->const Option<f32>& {return lod_min_clamp_;}
+auto lod_max_clamp(f32 value)->GPUSamplerDescriptor& {lod_max_clamp_=Some(rstd::move(value));return *this;}
+auto lod_max_clamp_value()const->const Option<f32>& {return lod_max_clamp_;}
+auto compare(GPUCompareFunction value)->GPUSamplerDescriptor& {compare_=Some(rstd::move(value));return *this;}
+auto compare_value()const->const Option<GPUCompareFunction>& {return compare_;}
+auto max_anisotropy(u32 value)->GPUSamplerDescriptor& {max_anisotropy_=Some(rstd::move(value));return *this;}
+auto max_anisotropy_value()const->const Option<u32>& {return max_anisotropy_;}
+auto try_to_value()const->Result<JsValue,JsError> {auto output=JsValue::object();
+if(label_.is_some()){
+auto encoded_label=wasmto::encode_js_value(*label_);
+if(encoded_label.is_err())return Err(rstd::move(encoded_label).unwrap_err());
+output.set_property("label"_str,*encoded_label);
+}
+if(address_mode_u_.is_some()){
+auto encoded_address_mode_u=wasmto::encode_js_value(*address_mode_u_);
+if(encoded_address_mode_u.is_err())return Err(rstd::move(encoded_address_mode_u).unwrap_err());
+output.set_property("addressModeU"_str,*encoded_address_mode_u);
+}
+if(address_mode_v_.is_some()){
+auto encoded_address_mode_v=wasmto::encode_js_value(*address_mode_v_);
+if(encoded_address_mode_v.is_err())return Err(rstd::move(encoded_address_mode_v).unwrap_err());
+output.set_property("addressModeV"_str,*encoded_address_mode_v);
+}
+if(address_mode_w_.is_some()){
+auto encoded_address_mode_w=wasmto::encode_js_value(*address_mode_w_);
+if(encoded_address_mode_w.is_err())return Err(rstd::move(encoded_address_mode_w).unwrap_err());
+output.set_property("addressModeW"_str,*encoded_address_mode_w);
+}
+if(mag_filter_.is_some()){
+auto encoded_mag_filter=wasmto::encode_js_value(*mag_filter_);
+if(encoded_mag_filter.is_err())return Err(rstd::move(encoded_mag_filter).unwrap_err());
+output.set_property("magFilter"_str,*encoded_mag_filter);
+}
+if(min_filter_.is_some()){
+auto encoded_min_filter=wasmto::encode_js_value(*min_filter_);
+if(encoded_min_filter.is_err())return Err(rstd::move(encoded_min_filter).unwrap_err());
+output.set_property("minFilter"_str,*encoded_min_filter);
+}
+if(mipmap_filter_.is_some()){
+auto encoded_mipmap_filter=wasmto::encode_js_value(*mipmap_filter_);
+if(encoded_mipmap_filter.is_err())return Err(rstd::move(encoded_mipmap_filter).unwrap_err());
+output.set_property("mipmapFilter"_str,*encoded_mipmap_filter);
+}
+if(lod_min_clamp_.is_some()){
+auto encoded_lod_min_clamp=wasmto::encode_js_value(*lod_min_clamp_);
+if(encoded_lod_min_clamp.is_err())return Err(rstd::move(encoded_lod_min_clamp).unwrap_err());
+output.set_property("lodMinClamp"_str,*encoded_lod_min_clamp);
+}
+if(lod_max_clamp_.is_some()){
+auto encoded_lod_max_clamp=wasmto::encode_js_value(*lod_max_clamp_);
+if(encoded_lod_max_clamp.is_err())return Err(rstd::move(encoded_lod_max_clamp).unwrap_err());
+output.set_property("lodMaxClamp"_str,*encoded_lod_max_clamp);
+}
+if(compare_.is_some()){
+auto encoded_compare=wasmto::encode_js_value(*compare_);
+if(encoded_compare.is_err())return Err(rstd::move(encoded_compare).unwrap_err());
+output.set_property("compare"_str,*encoded_compare);
+}
+if(max_anisotropy_.is_some()){
+auto encoded_max_anisotropy=wasmto::encode_js_value(*max_anisotropy_);
+if(encoded_max_anisotropy.is_err())return Err(rstd::move(encoded_max_anisotropy).unwrap_err());
+output.set_property("maxAnisotropy"_str,*encoded_max_anisotropy);
+}
+return Ok(rstd::move(output));}
+private:
+Option<String> label_{};
+Option<GPUAddressMode> address_mode_u_{};
+Option<GPUAddressMode> address_mode_v_{};
+Option<GPUAddressMode> address_mode_w_{};
+Option<GPUFilterMode> mag_filter_{};
+Option<GPUFilterMode> min_filter_{};
+Option<GPUMipmapFilterMode> mipmap_filter_{};
+Option<f32> lod_min_clamp_{};
+Option<f32> lod_max_clamp_{};
+Option<GPUCompareFunction> compare_{};
+Option<u32> max_anisotropy_{};
+};
+class GPUBufferBindingLayout {
+public:
+auto type(GPUBufferBindingType value)->GPUBufferBindingLayout& {type_=Some(rstd::move(value));return *this;}
+auto type_value()const->const Option<GPUBufferBindingType>& {return type_;}
+auto has_dynamic_offset(bool value)->GPUBufferBindingLayout& {has_dynamic_offset_=Some(rstd::move(value));return *this;}
+auto has_dynamic_offset_value()const->const Option<bool>& {return has_dynamic_offset_;}
+auto min_binding_size(u64 value)->GPUBufferBindingLayout& {min_binding_size_=Some(rstd::move(value));return *this;}
+auto min_binding_size_value()const->const Option<u64>& {return min_binding_size_;}
+auto try_to_value()const->Result<JsValue,JsError> {auto output=JsValue::object();
+if(type_.is_some()){
+auto encoded_type=wasmto::encode_js_value(*type_);
+if(encoded_type.is_err())return Err(rstd::move(encoded_type).unwrap_err());
+output.set_property("type"_str,*encoded_type);
+}
+if(has_dynamic_offset_.is_some()){
+auto encoded_has_dynamic_offset=wasmto::encode_js_value(*has_dynamic_offset_);
+if(encoded_has_dynamic_offset.is_err())return Err(rstd::move(encoded_has_dynamic_offset).unwrap_err());
+output.set_property("hasDynamicOffset"_str,*encoded_has_dynamic_offset);
+}
+if(min_binding_size_.is_some()){
+auto encoded_min_binding_size=wasmto::encode_js_value(*min_binding_size_);
+if(encoded_min_binding_size.is_err())return Err(rstd::move(encoded_min_binding_size).unwrap_err());
+output.set_property("minBindingSize"_str,*encoded_min_binding_size);
+}
+return Ok(rstd::move(output));}
+private:
+Option<GPUBufferBindingType> type_{};
+Option<bool> has_dynamic_offset_{};
+Option<u64> min_binding_size_{};
+};
+class GPUSamplerBindingLayout {
+public:
+auto type(GPUSamplerBindingType value)->GPUSamplerBindingLayout& {type_=Some(rstd::move(value));return *this;}
+auto type_value()const->const Option<GPUSamplerBindingType>& {return type_;}
+auto try_to_value()const->Result<JsValue,JsError> {auto output=JsValue::object();
+if(type_.is_some()){
+auto encoded_type=wasmto::encode_js_value(*type_);
+if(encoded_type.is_err())return Err(rstd::move(encoded_type).unwrap_err());
+output.set_property("type"_str,*encoded_type);
+}
+return Ok(rstd::move(output));}
+private:
+Option<GPUSamplerBindingType> type_{};
+};
+class GPUTextureBindingLayout {
+public:
+auto sample_type(GPUTextureSampleType value)->GPUTextureBindingLayout& {sample_type_=Some(rstd::move(value));return *this;}
+auto sample_type_value()const->const Option<GPUTextureSampleType>& {return sample_type_;}
+auto view_dimension(GPUTextureViewDimension value)->GPUTextureBindingLayout& {view_dimension_=Some(rstd::move(value));return *this;}
+auto view_dimension_value()const->const Option<GPUTextureViewDimension>& {return view_dimension_;}
+auto multisampled(bool value)->GPUTextureBindingLayout& {multisampled_=Some(rstd::move(value));return *this;}
+auto multisampled_value()const->const Option<bool>& {return multisampled_;}
+auto try_to_value()const->Result<JsValue,JsError> {auto output=JsValue::object();
+if(sample_type_.is_some()){
+auto encoded_sample_type=wasmto::encode_js_value(*sample_type_);
+if(encoded_sample_type.is_err())return Err(rstd::move(encoded_sample_type).unwrap_err());
+output.set_property("sampleType"_str,*encoded_sample_type);
+}
+if(view_dimension_.is_some()){
+auto encoded_view_dimension=wasmto::encode_js_value(*view_dimension_);
+if(encoded_view_dimension.is_err())return Err(rstd::move(encoded_view_dimension).unwrap_err());
+output.set_property("viewDimension"_str,*encoded_view_dimension);
+}
+if(multisampled_.is_some()){
+auto encoded_multisampled=wasmto::encode_js_value(*multisampled_);
+if(encoded_multisampled.is_err())return Err(rstd::move(encoded_multisampled).unwrap_err());
+output.set_property("multisampled"_str,*encoded_multisampled);
+}
+return Ok(rstd::move(output));}
+private:
+Option<GPUTextureSampleType> sample_type_{};
+Option<GPUTextureViewDimension> view_dimension_{};
+Option<bool> multisampled_{};
+};
+class GPUStorageTextureBindingLayout {
+public:
+auto access(GPUStorageTextureAccess value)->GPUStorageTextureBindingLayout& {access_=Some(rstd::move(value));return *this;}
+auto access_value()const->const Option<GPUStorageTextureAccess>& {return access_;}
+auto format(GPUTextureFormat value)->GPUStorageTextureBindingLayout& {format_=Some(rstd::move(value));return *this;}
+auto format_value()const->const Option<GPUTextureFormat>& {return format_;}
+auto view_dimension(GPUTextureViewDimension value)->GPUStorageTextureBindingLayout& {view_dimension_=Some(rstd::move(value));return *this;}
+auto view_dimension_value()const->const Option<GPUTextureViewDimension>& {return view_dimension_;}
+auto try_to_value()const->Result<JsValue,JsError> {auto output=JsValue::object();
+if(access_.is_some()){
+auto encoded_access=wasmto::encode_js_value(*access_);
+if(encoded_access.is_err())return Err(rstd::move(encoded_access).unwrap_err());
+output.set_property("access"_str,*encoded_access);
+}
+if(format_.is_none())return Err(JsError(JsValue::error("Missing required field GPUStorageTextureBindingLayout.format"_str)));
+if(format_.is_some()){
+auto encoded_format=wasmto::encode_js_value(*format_);
+if(encoded_format.is_err())return Err(rstd::move(encoded_format).unwrap_err());
+output.set_property("format"_str,*encoded_format);
+}
+if(view_dimension_.is_some()){
+auto encoded_view_dimension=wasmto::encode_js_value(*view_dimension_);
+if(encoded_view_dimension.is_err())return Err(rstd::move(encoded_view_dimension).unwrap_err());
+output.set_property("viewDimension"_str,*encoded_view_dimension);
+}
+return Ok(rstd::move(output));}
+private:
+Option<GPUStorageTextureAccess> access_{};
+Option<GPUTextureFormat> format_{};
+Option<GPUTextureViewDimension> view_dimension_{};
+};
+class GPUExternalTextureBindingLayout {
+public:
+auto try_to_value()const->Result<JsValue,JsError> {auto output=JsValue::object();
+return Ok(rstd::move(output));}
+private:
+};
+class GPUBindGroupLayoutEntry {
+public:
+auto binding(u32 value)->GPUBindGroupLayoutEntry& {binding_=Some(rstd::move(value));return *this;}
+auto binding_value()const->const Option<u32>& {return binding_;}
+auto visibility(u32 value)->GPUBindGroupLayoutEntry& {visibility_=Some(rstd::move(value));return *this;}
+auto visibility_value()const->const Option<u32>& {return visibility_;}
+auto buffer(GPUBufferBindingLayout value)->GPUBindGroupLayoutEntry& {buffer_=Some(rstd::move(value));return *this;}
+auto buffer_value()const->const Option<GPUBufferBindingLayout>& {return buffer_;}
+auto sampler(GPUSamplerBindingLayout value)->GPUBindGroupLayoutEntry& {sampler_=Some(rstd::move(value));return *this;}
+auto sampler_value()const->const Option<GPUSamplerBindingLayout>& {return sampler_;}
+auto texture(GPUTextureBindingLayout value)->GPUBindGroupLayoutEntry& {texture_=Some(rstd::move(value));return *this;}
+auto texture_value()const->const Option<GPUTextureBindingLayout>& {return texture_;}
+auto storage_texture(GPUStorageTextureBindingLayout value)->GPUBindGroupLayoutEntry& {storage_texture_=Some(rstd::move(value));return *this;}
+auto storage_texture_value()const->const Option<GPUStorageTextureBindingLayout>& {return storage_texture_;}
+auto external_texture(GPUExternalTextureBindingLayout value)->GPUBindGroupLayoutEntry& {external_texture_=Some(rstd::move(value));return *this;}
+auto external_texture_value()const->const Option<GPUExternalTextureBindingLayout>& {return external_texture_;}
+auto try_to_value()const->Result<JsValue,JsError> {auto output=JsValue::object();
+if(binding_.is_none())return Err(JsError(JsValue::error("Missing required field GPUBindGroupLayoutEntry.binding"_str)));
+if(binding_.is_some()){
+auto encoded_binding=wasmto::encode_js_value(*binding_);
+if(encoded_binding.is_err())return Err(rstd::move(encoded_binding).unwrap_err());
+output.set_property("binding"_str,*encoded_binding);
+}
+if(visibility_.is_none())return Err(JsError(JsValue::error("Missing required field GPUBindGroupLayoutEntry.visibility"_str)));
+if(visibility_.is_some()){
+auto encoded_visibility=wasmto::encode_js_value(*visibility_);
+if(encoded_visibility.is_err())return Err(rstd::move(encoded_visibility).unwrap_err());
+output.set_property("visibility"_str,*encoded_visibility);
+}
+if(buffer_.is_some()){
+auto encoded_buffer=wasmto::encode_js_value(*buffer_);
+if(encoded_buffer.is_err())return Err(rstd::move(encoded_buffer).unwrap_err());
+output.set_property("buffer"_str,*encoded_buffer);
+}
+if(sampler_.is_some()){
+auto encoded_sampler=wasmto::encode_js_value(*sampler_);
+if(encoded_sampler.is_err())return Err(rstd::move(encoded_sampler).unwrap_err());
+output.set_property("sampler"_str,*encoded_sampler);
+}
+if(texture_.is_some()){
+auto encoded_texture=wasmto::encode_js_value(*texture_);
+if(encoded_texture.is_err())return Err(rstd::move(encoded_texture).unwrap_err());
+output.set_property("texture"_str,*encoded_texture);
+}
+if(storage_texture_.is_some()){
+auto encoded_storage_texture=wasmto::encode_js_value(*storage_texture_);
+if(encoded_storage_texture.is_err())return Err(rstd::move(encoded_storage_texture).unwrap_err());
+output.set_property("storageTexture"_str,*encoded_storage_texture);
+}
+if(external_texture_.is_some()){
+auto encoded_external_texture=wasmto::encode_js_value(*external_texture_);
+if(encoded_external_texture.is_err())return Err(rstd::move(encoded_external_texture).unwrap_err());
+output.set_property("externalTexture"_str,*encoded_external_texture);
+}
+return Ok(rstd::move(output));}
+private:
+Option<u32> binding_{};
+Option<u32> visibility_{};
+Option<GPUBufferBindingLayout> buffer_{};
+Option<GPUSamplerBindingLayout> sampler_{};
+Option<GPUTextureBindingLayout> texture_{};
+Option<GPUStorageTextureBindingLayout> storage_texture_{};
+Option<GPUExternalTextureBindingLayout> external_texture_{};
+};
+class GPUBindGroupLayoutDescriptor {
+public:
+auto label(String value)->GPUBindGroupLayoutDescriptor& {label_=Some(rstd::move(value));return *this;}
+auto label(ref<str> value)->GPUBindGroupLayoutDescriptor& {return label(String::make(value));}
+auto label_value()const->const Option<String>& {return label_;}
+using Entries=Vec<GPUBindGroupLayoutEntry>;
+auto entries(Vec<GPUBindGroupLayoutEntry> value)->GPUBindGroupLayoutDescriptor& {entries_=Some(rstd::move(value));return *this;}
+auto entries_value()const->const Option<Vec<GPUBindGroupLayoutEntry>>& {return entries_;}
+auto try_to_value()const->Result<JsValue,JsError> {auto output=JsValue::object();
+if(label_.is_some()){
+auto encoded_label=wasmto::encode_js_value(*label_);
+if(encoded_label.is_err())return Err(rstd::move(encoded_label).unwrap_err());
+output.set_property("label"_str,*encoded_label);
+}
+if(entries_.is_none())return Err(JsError(JsValue::error("Missing required field GPUBindGroupLayoutDescriptor.entries"_str)));
+if(entries_.is_some()){
+auto encoded_entries=wasmto::encode_js_value(*entries_);
+if(encoded_entries.is_err())return Err(rstd::move(encoded_entries).unwrap_err());
+output.set_property("entries"_str,*encoded_entries);
+}
+return Ok(rstd::move(output));}
+private:
+Option<String> label_{};
+Option<Vec<GPUBindGroupLayoutEntry>> entries_{};
+};
+class GPUPipelineLayoutDescriptor {
+public:
+auto label(String value)->GPUPipelineLayoutDescriptor& {label_=Some(rstd::move(value));return *this;}
+auto label(ref<str> value)->GPUPipelineLayoutDescriptor& {return label(String::make(value));}
+auto label_value()const->const Option<String>& {return label_;}
+using BindGroupLayouts=Vec<Option<GPUBindGroupLayout>>;
+auto bind_group_layouts(Vec<Option<GPUBindGroupLayout>> value)->GPUPipelineLayoutDescriptor& {bind_group_layouts_=Some(rstd::move(value));return *this;}
+auto bind_group_layouts_value()const->const Option<Vec<Option<GPUBindGroupLayout>>>& {return bind_group_layouts_;}
+auto immediate_size(u32 value)->GPUPipelineLayoutDescriptor& {immediate_size_=Some(rstd::move(value));return *this;}
+auto immediate_size_value()const->const Option<u32>& {return immediate_size_;}
+auto try_to_value()const->Result<JsValue,JsError> {auto output=JsValue::object();
+if(label_.is_some()){
+auto encoded_label=wasmto::encode_js_value(*label_);
+if(encoded_label.is_err())return Err(rstd::move(encoded_label).unwrap_err());
+output.set_property("label"_str,*encoded_label);
+}
+if(bind_group_layouts_.is_none())return Err(JsError(JsValue::error("Missing required field GPUPipelineLayoutDescriptor.bindGroupLayouts"_str)));
+if(bind_group_layouts_.is_some()){
+auto encoded_bind_group_layouts=wasmto::encode_js_value(*bind_group_layouts_);
+if(encoded_bind_group_layouts.is_err())return Err(rstd::move(encoded_bind_group_layouts).unwrap_err());
+output.set_property("bindGroupLayouts"_str,*encoded_bind_group_layouts);
+}
+if(immediate_size_.is_some()){
+auto encoded_immediate_size=wasmto::encode_js_value(*immediate_size_);
+if(encoded_immediate_size.is_err())return Err(rstd::move(encoded_immediate_size).unwrap_err());
+output.set_property("immediateSize"_str,*encoded_immediate_size);
+}
+return Ok(rstd::move(output));}
+private:
+Option<String> label_{};
+Option<Vec<Option<GPUBindGroupLayout>>> bind_group_layouts_{};
+Option<u32> immediate_size_{};
 };
 class GPUShaderModuleCompilationHint {
 public:
@@ -2372,6 +3003,106 @@ Option<u32> base_array_layer_{};
 Option<u32> array_layer_count_{};
 Option<String> swizzle_{};
 };
+class GPUOrigin3DDict {
+public:
+auto x(u32 value)->GPUOrigin3DDict& {x_=Some(rstd::move(value));return *this;}
+auto x_value()const->const Option<u32>& {return x_;}
+auto y(u32 value)->GPUOrigin3DDict& {y_=Some(rstd::move(value));return *this;}
+auto y_value()const->const Option<u32>& {return y_;}
+auto z(u32 value)->GPUOrigin3DDict& {z_=Some(rstd::move(value));return *this;}
+auto z_value()const->const Option<u32>& {return z_;}
+auto try_to_value()const->Result<JsValue,JsError> {auto output=JsValue::object();
+if(x_.is_some()){
+auto encoded_x=wasmto::encode_js_value(*x_);
+if(encoded_x.is_err())return Err(rstd::move(encoded_x).unwrap_err());
+output.set_property("x"_str,*encoded_x);
+}
+if(y_.is_some()){
+auto encoded_y=wasmto::encode_js_value(*y_);
+if(encoded_y.is_err())return Err(rstd::move(encoded_y).unwrap_err());
+output.set_property("y"_str,*encoded_y);
+}
+if(z_.is_some()){
+auto encoded_z=wasmto::encode_js_value(*z_);
+if(encoded_z.is_err())return Err(rstd::move(encoded_z).unwrap_err());
+output.set_property("z"_str,*encoded_z);
+}
+return Ok(rstd::move(output));}
+private:
+Option<u32> x_{};
+Option<u32> y_{};
+Option<u32> z_{};
+};
+class GPUTexelCopyTextureInfo {
+public:
+auto texture(GPUTexture value)->GPUTexelCopyTextureInfo& {texture_=Some(rstd::move(value));return *this;}
+auto texture_value()const->const Option<GPUTexture>& {return texture_;}
+auto mip_level(u32 value)->GPUTexelCopyTextureInfo& {mip_level_=Some(rstd::move(value));return *this;}
+auto mip_level_value()const->const Option<u32>& {return mip_level_;}
+using Origin=wasmto::Union<Vec<u32>,GPUOrigin3DDict>;
+auto origin(wasmto::Union<Vec<u32>,GPUOrigin3DDict> value)->GPUTexelCopyTextureInfo& {origin_=Some(rstd::move(value));return *this;}
+auto origin_value()const->const Option<wasmto::Union<Vec<u32>,GPUOrigin3DDict>>& {return origin_;}
+auto aspect(GPUTextureAspect value)->GPUTexelCopyTextureInfo& {aspect_=Some(rstd::move(value));return *this;}
+auto aspect_value()const->const Option<GPUTextureAspect>& {return aspect_;}
+auto try_to_value()const->Result<JsValue,JsError> {auto output=JsValue::object();
+if(texture_.is_none())return Err(JsError(JsValue::error("Missing required field GPUTexelCopyTextureInfo.texture"_str)));
+if(texture_.is_some()){
+auto encoded_texture=wasmto::encode_js_value(*texture_);
+if(encoded_texture.is_err())return Err(rstd::move(encoded_texture).unwrap_err());
+output.set_property("texture"_str,*encoded_texture);
+}
+if(mip_level_.is_some()){
+auto encoded_mip_level=wasmto::encode_js_value(*mip_level_);
+if(encoded_mip_level.is_err())return Err(rstd::move(encoded_mip_level).unwrap_err());
+output.set_property("mipLevel"_str,*encoded_mip_level);
+}
+if(origin_.is_some()){
+auto encoded_origin=wasmto::encode_js_value(*origin_);
+if(encoded_origin.is_err())return Err(rstd::move(encoded_origin).unwrap_err());
+output.set_property("origin"_str,*encoded_origin);
+}
+if(aspect_.is_some()){
+auto encoded_aspect=wasmto::encode_js_value(*aspect_);
+if(encoded_aspect.is_err())return Err(rstd::move(encoded_aspect).unwrap_err());
+output.set_property("aspect"_str,*encoded_aspect);
+}
+return Ok(rstd::move(output));}
+private:
+Option<GPUTexture> texture_{};
+Option<u32> mip_level_{};
+Option<wasmto::Union<Vec<u32>,GPUOrigin3DDict>> origin_{};
+Option<GPUTextureAspect> aspect_{};
+};
+class GPUTexelCopyBufferLayout {
+public:
+auto offset(u64 value)->GPUTexelCopyBufferLayout& {offset_=Some(rstd::move(value));return *this;}
+auto offset_value()const->const Option<u64>& {return offset_;}
+auto bytes_per_row(u32 value)->GPUTexelCopyBufferLayout& {bytes_per_row_=Some(rstd::move(value));return *this;}
+auto bytes_per_row_value()const->const Option<u32>& {return bytes_per_row_;}
+auto rows_per_image(u32 value)->GPUTexelCopyBufferLayout& {rows_per_image_=Some(rstd::move(value));return *this;}
+auto rows_per_image_value()const->const Option<u32>& {return rows_per_image_;}
+auto try_to_value()const->Result<JsValue,JsError> {auto output=JsValue::object();
+if(offset_.is_some()){
+auto encoded_offset=wasmto::encode_js_value(*offset_);
+if(encoded_offset.is_err())return Err(rstd::move(encoded_offset).unwrap_err());
+output.set_property("offset"_str,*encoded_offset);
+}
+if(bytes_per_row_.is_some()){
+auto encoded_bytes_per_row=wasmto::encode_js_value(*bytes_per_row_);
+if(encoded_bytes_per_row.is_err())return Err(rstd::move(encoded_bytes_per_row).unwrap_err());
+output.set_property("bytesPerRow"_str,*encoded_bytes_per_row);
+}
+if(rows_per_image_.is_some()){
+auto encoded_rows_per_image=wasmto::encode_js_value(*rows_per_image_);
+if(encoded_rows_per_image.is_err())return Err(rstd::move(encoded_rows_per_image).unwrap_err());
+output.set_property("rowsPerImage"_str,*encoded_rows_per_image);
+}
+return Ok(rstd::move(output));}
+private:
+Option<u64> offset_{};
+Option<u32> bytes_per_row_{};
+Option<u32> rows_per_image_{};
+};
 class GPUColorDict {
 public:
 auto r(f64 value)->GPUColorDict& {r_=Some(rstd::move(value));return *this;}
@@ -2696,6 +3427,45 @@ private:
 Option<String> label_{};
 Option<GPUComputePassTimestampWrites> timestamp_writes_{};
 };
+class GPUTexelCopyBufferInfo {
+public:
+auto offset(u64 value)->GPUTexelCopyBufferInfo& {offset_=Some(rstd::move(value));return *this;}
+auto offset_value()const->const Option<u64>& {return offset_;}
+auto bytes_per_row(u32 value)->GPUTexelCopyBufferInfo& {bytes_per_row_=Some(rstd::move(value));return *this;}
+auto bytes_per_row_value()const->const Option<u32>& {return bytes_per_row_;}
+auto rows_per_image(u32 value)->GPUTexelCopyBufferInfo& {rows_per_image_=Some(rstd::move(value));return *this;}
+auto rows_per_image_value()const->const Option<u32>& {return rows_per_image_;}
+auto buffer(GPUBuffer value)->GPUTexelCopyBufferInfo& {buffer_=Some(rstd::move(value));return *this;}
+auto buffer_value()const->const Option<GPUBuffer>& {return buffer_;}
+auto try_to_value()const->Result<JsValue,JsError> {auto output=JsValue::object();
+if(offset_.is_some()){
+auto encoded_offset=wasmto::encode_js_value(*offset_);
+if(encoded_offset.is_err())return Err(rstd::move(encoded_offset).unwrap_err());
+output.set_property("offset"_str,*encoded_offset);
+}
+if(bytes_per_row_.is_some()){
+auto encoded_bytes_per_row=wasmto::encode_js_value(*bytes_per_row_);
+if(encoded_bytes_per_row.is_err())return Err(rstd::move(encoded_bytes_per_row).unwrap_err());
+output.set_property("bytesPerRow"_str,*encoded_bytes_per_row);
+}
+if(rows_per_image_.is_some()){
+auto encoded_rows_per_image=wasmto::encode_js_value(*rows_per_image_);
+if(encoded_rows_per_image.is_err())return Err(rstd::move(encoded_rows_per_image).unwrap_err());
+output.set_property("rowsPerImage"_str,*encoded_rows_per_image);
+}
+if(buffer_.is_none())return Err(JsError(JsValue::error("Missing required field GPUTexelCopyBufferInfo.buffer"_str)));
+if(buffer_.is_some()){
+auto encoded_buffer=wasmto::encode_js_value(*buffer_);
+if(encoded_buffer.is_err())return Err(rstd::move(encoded_buffer).unwrap_err());
+output.set_property("buffer"_str,*encoded_buffer);
+}
+return Ok(rstd::move(output));}
+private:
+Option<u64> offset_{};
+Option<u32> bytes_per_row_{};
+Option<u32> rows_per_image_{};
+Option<GPUBuffer> buffer_{};
+};
 class GPUCommandBufferDescriptor {
 public:
 auto label(String value)->GPUCommandBufferDescriptor& {label_=Some(rstd::move(value));return *this;}
@@ -2769,6 +3539,16 @@ auto result=webgpu_abi::webgpu_gpu_supported_limits_max_compute_workgroups_per_d
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
 return Ok(rstd::move(result).unwrap());
 }
+inline auto GPUDevice::features()const->Result<GPUSupportedFeatures,JsError> {
+auto result=webgpu_abi::webgpu_gpu_device_features(value_);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return wasmto::decode_js_value<GPUSupportedFeatures>(rstd::move(result).unwrap());
+}
+inline auto GPUDevice::limits()const->Result<GPUSupportedLimits,JsError> {
+auto result=webgpu_abi::webgpu_gpu_device_limits(value_);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return wasmto::decode_js_value<GPUSupportedLimits>(rstd::move(result).unwrap());
+}
 inline auto GPUDevice::queue()const->Result<GPUQueue,JsError> {
 auto result=webgpu_abi::webgpu_gpu_device_queue(value_);
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
@@ -2779,6 +3559,30 @@ auto arg_descriptor=wasmto::encode_js_value(descriptor);if(arg_descriptor.is_err
 auto result=webgpu_abi::webgpu_gpu_device_create_buffer(value_,*arg_descriptor);
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
 return wasmto::decode_js_value<GPUBuffer>(rstd::move(result).unwrap());
+}
+inline auto GPUDevice::create_texture(const GPUTextureDescriptor& descriptor)const->Result<GPUTexture,JsError> {
+auto arg_descriptor=wasmto::encode_js_value(descriptor);if(arg_descriptor.is_err())return Err(rstd::move(arg_descriptor).unwrap_err());
+auto result=webgpu_abi::webgpu_gpu_device_create_texture(value_,*arg_descriptor);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return wasmto::decode_js_value<GPUTexture>(rstd::move(result).unwrap());
+}
+inline auto GPUDevice::create_sampler(const GPUSamplerDescriptor& descriptor={})const->Result<GPUSampler,JsError> {
+auto arg_descriptor=wasmto::encode_js_value(descriptor);if(arg_descriptor.is_err())return Err(rstd::move(arg_descriptor).unwrap_err());
+auto result=webgpu_abi::webgpu_gpu_device_create_sampler(value_,*arg_descriptor);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return wasmto::decode_js_value<GPUSampler>(rstd::move(result).unwrap());
+}
+inline auto GPUDevice::create_bind_group_layout(const GPUBindGroupLayoutDescriptor& descriptor)const->Result<GPUBindGroupLayout,JsError> {
+auto arg_descriptor=wasmto::encode_js_value(descriptor);if(arg_descriptor.is_err())return Err(rstd::move(arg_descriptor).unwrap_err());
+auto result=webgpu_abi::webgpu_gpu_device_create_bind_group_layout(value_,*arg_descriptor);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return wasmto::decode_js_value<GPUBindGroupLayout>(rstd::move(result).unwrap());
+}
+inline auto GPUDevice::create_pipeline_layout(const GPUPipelineLayoutDescriptor& descriptor)const->Result<GPUPipelineLayout,JsError> {
+auto arg_descriptor=wasmto::encode_js_value(descriptor);if(arg_descriptor.is_err())return Err(rstd::move(arg_descriptor).unwrap_err());
+auto result=webgpu_abi::webgpu_gpu_device_create_pipeline_layout(value_,*arg_descriptor);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return wasmto::decode_js_value<GPUPipelineLayout>(rstd::move(result).unwrap());
 }
 inline auto GPUDevice::create_shader_module(const GPUShaderModuleDescriptor& descriptor)const->Result<GPUShaderModule,JsError> {
 auto arg_descriptor=wasmto::encode_js_value(descriptor);if(arg_descriptor.is_err())return Err(rstd::move(arg_descriptor).unwrap_err());
@@ -3009,6 +3813,14 @@ auto result=webgpu_abi::webgpu_gpu_queue_write_buffer_u32(value_,buffer.value(),
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
 return Ok(empty{});
 }
+inline auto GPUQueue::write_texture_bytes(const GPUTexelCopyTextureInfo& destination,slice<byte> data,const GPUTexelCopyBufferLayout& dataLayout,const wasmto::Union<Vec<u32>,GPUExtent3DDict>& size)const->Result<empty,JsError> {
+auto arg_destination=wasmto::encode_js_value(destination);if(arg_destination.is_err())return Err(rstd::move(arg_destination).unwrap_err());
+auto arg_dataLayout=wasmto::encode_js_value(dataLayout);if(arg_dataLayout.is_err())return Err(rstd::move(arg_dataLayout).unwrap_err());
+auto arg_size=wasmto::encode_js_value(size);if(arg_size.is_err())return Err(rstd::move(arg_size).unwrap_err());
+auto result=webgpu_abi::webgpu_gpu_queue_write_texture_bytes(value_,*arg_destination,wasmto::BorrowedBytes(data),*arg_dataLayout,*arg_size);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(empty{});
+}
 inline auto GPUCommandEncoder::begin_render_pass(const GPURenderPassDescriptor& descriptor)const->Result<GPURenderPassEncoder,JsError> {
 auto arg_descriptor=wasmto::encode_js_value(descriptor);if(arg_descriptor.is_err())return Err(rstd::move(arg_descriptor).unwrap_err());
 auto result=webgpu_abi::webgpu_gpu_command_encoder_begin_render_pass(value_,*arg_descriptor);
@@ -3029,6 +3841,30 @@ auto result=webgpu_abi::webgpu_gpu_command_encoder_copy_buffer_to_buffer(value_,
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
 return Ok(empty{});
 }
+inline auto GPUCommandEncoder::copy_buffer_to_texture(const GPUTexelCopyBufferInfo& source,const GPUTexelCopyTextureInfo& destination,const wasmto::Union<Vec<u32>,GPUExtent3DDict>& copySize)const->Result<empty,JsError> {
+auto arg_source=wasmto::encode_js_value(source);if(arg_source.is_err())return Err(rstd::move(arg_source).unwrap_err());
+auto arg_destination=wasmto::encode_js_value(destination);if(arg_destination.is_err())return Err(rstd::move(arg_destination).unwrap_err());
+auto arg_copySize=wasmto::encode_js_value(copySize);if(arg_copySize.is_err())return Err(rstd::move(arg_copySize).unwrap_err());
+auto result=webgpu_abi::webgpu_gpu_command_encoder_copy_buffer_to_texture(value_,*arg_source,*arg_destination,*arg_copySize);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(empty{});
+}
+inline auto GPUCommandEncoder::copy_texture_to_buffer(const GPUTexelCopyTextureInfo& source,const GPUTexelCopyBufferInfo& destination,const wasmto::Union<Vec<u32>,GPUExtent3DDict>& copySize)const->Result<empty,JsError> {
+auto arg_source=wasmto::encode_js_value(source);if(arg_source.is_err())return Err(rstd::move(arg_source).unwrap_err());
+auto arg_destination=wasmto::encode_js_value(destination);if(arg_destination.is_err())return Err(rstd::move(arg_destination).unwrap_err());
+auto arg_copySize=wasmto::encode_js_value(copySize);if(arg_copySize.is_err())return Err(rstd::move(arg_copySize).unwrap_err());
+auto result=webgpu_abi::webgpu_gpu_command_encoder_copy_texture_to_buffer(value_,*arg_source,*arg_destination,*arg_copySize);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(empty{});
+}
+inline auto GPUCommandEncoder::copy_texture_to_texture(const GPUTexelCopyTextureInfo& source,const GPUTexelCopyTextureInfo& destination,const wasmto::Union<Vec<u32>,GPUExtent3DDict>& copySize)const->Result<empty,JsError> {
+auto arg_source=wasmto::encode_js_value(source);if(arg_source.is_err())return Err(rstd::move(arg_source).unwrap_err());
+auto arg_destination=wasmto::encode_js_value(destination);if(arg_destination.is_err())return Err(rstd::move(arg_destination).unwrap_err());
+auto arg_copySize=wasmto::encode_js_value(copySize);if(arg_copySize.is_err())return Err(rstd::move(arg_copySize).unwrap_err());
+auto result=webgpu_abi::webgpu_gpu_command_encoder_copy_texture_to_texture(value_,*arg_source,*arg_destination,*arg_copySize);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(empty{});
+}
 inline auto GPUCommandEncoder::finish(const GPUCommandBufferDescriptor& descriptor={})const->Result<GPUCommandBuffer,JsError> {
 auto arg_descriptor=wasmto::encode_js_value(descriptor);if(arg_descriptor.is_err())return Err(rstd::move(arg_descriptor).unwrap_err());
 auto result=webgpu_abi::webgpu_gpu_command_encoder_finish(value_,*arg_descriptor);
@@ -3046,6 +3882,29 @@ auto result=webgpu_abi::webgpu_gpu_render_pass_encoder_set_bind_group(value_,ind
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
 return Ok(empty{});
 }
+inline auto GPURenderPassEncoder::set_viewport(f32 x,f32 y,f32 width,f32 height,f32 minDepth,f32 maxDepth)const->Result<empty,JsError> {
+auto result=webgpu_abi::webgpu_gpu_render_pass_encoder_set_viewport(value_,x,y,width,height,minDepth,maxDepth);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(empty{});
+}
+inline auto GPURenderPassEncoder::set_scissor_rect(u32 x,u32 y,u32 width,u32 height)const->Result<empty,JsError> {
+auto result=webgpu_abi::webgpu_gpu_render_pass_encoder_set_scissor_rect(value_,x,y,width,height);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(empty{});
+}
+inline auto GPURenderPassEncoder::set_stencil_reference(u32 reference)const->Result<empty,JsError> {
+auto result=webgpu_abi::webgpu_gpu_render_pass_encoder_set_stencil_reference(value_,reference);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(empty{});
+}
+inline auto GPURenderPassEncoder::set_index_buffer(const GPUBuffer& buffer,GPUIndexFormat indexFormat,u64 offset=u64(0),const Option<u64>& size={})const->Result<empty,JsError> {
+auto arg_indexFormat=wasmto::encode_js_value(indexFormat);if(arg_indexFormat.is_err())return Err(rstd::move(arg_indexFormat).unwrap_err());
+auto arg_offset=wasmto::abi::safe_number(offset);if(arg_offset.is_err())return Err(rstd::move(arg_offset).unwrap_err());
+auto arg_size=size.is_none()?Result<JsValue,JsError>(Ok(JsValue::undefined())):wasmto::encode_js_value(*size);if(arg_size.is_err())return Err(rstd::move(arg_size).unwrap_err());
+auto result=webgpu_abi::webgpu_gpu_render_pass_encoder_set_index_buffer(value_,buffer.value(),*arg_indexFormat,*arg_offset,*arg_size);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(empty{});
+}
 inline auto GPURenderPassEncoder::set_vertex_buffer(u32 slot,const Option<GPUBuffer>& buffer,u64 offset=u64(0),const Option<u64>& size={})const->Result<empty,JsError> {
 auto arg_offset=wasmto::abi::safe_number(offset);if(arg_offset.is_err())return Err(rstd::move(arg_offset).unwrap_err());
 auto arg_size=size.is_none()?Result<JsValue,JsError>(Ok(JsValue::undefined())):wasmto::encode_js_value(*size);if(arg_size.is_err())return Err(rstd::move(arg_size).unwrap_err());
@@ -3055,6 +3914,11 @@ return Ok(empty{});
 }
 inline auto GPURenderPassEncoder::draw(u32 vertexCount,u32 instanceCount=u32(1),u32 firstVertex=u32(0),u32 firstInstance=u32(0))const->Result<empty,JsError> {
 auto result=webgpu_abi::webgpu_gpu_render_pass_encoder_draw(value_,vertexCount,instanceCount,firstVertex,firstInstance);
+if(result.is_err())return Err(rstd::move(result).unwrap_err());
+return Ok(empty{});
+}
+inline auto GPURenderPassEncoder::draw_indexed(u32 indexCount,u32 instanceCount=u32(1),u32 firstIndex=u32(0),i32 baseVertex=i32(0),u32 firstInstance=u32(0))const->Result<empty,JsError> {
+auto result=webgpu_abi::webgpu_gpu_render_pass_encoder_draw_indexed(value_,indexCount,instanceCount,firstIndex,baseVertex,firstInstance);
 if(result.is_err())return Err(rstd::move(result).unwrap_err());
 return Ok(empty{});
 }
