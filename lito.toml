@@ -4,7 +4,7 @@ members = ["protocol", "runtime", "plugin", "tools"]
 default-members = ["runtime"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 license = "MIT OR Apache-2.0"
 authors = ["hypengw <hypengwip@gmail.com>"]
 
@@ -13,9 +13,9 @@ rstd-std = "0.1.19"
 rstd-nostd = "0.1.19"
 rstd-serde = "0.1.19"
 rstd-json = "0.1.19"
-wasmto-protocol = "0.1.0"
-wasmto-plugin = "0.1.0"
-wasmto-tools = "0.1.0"
+wasmto-protocol = "0.1.1"
+wasmto-plugin = "0.1.1"
+wasmto-tools = "0.1.1"
 
 [profile.base]
 exceptions = false

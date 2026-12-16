@@ -1,2 +1,12 @@
+<release version="0.1.1" date="2026-12-16">
+  <description>
+    <ul>
+      <li>Expose WebGPU device features and limits, texture mip levels, array layers, sample counts and usage flags.</li>
+      <li>Add WebGPU bindings for creating textures, samplers, bind group layouts and pipeline layouts.</li>
+      <li>Support texture uploads, copies between textures and buffers, and buffer clearing.</li>
+      <li>Add indexed and indirect drawing, indirect compute dispatch, and controls for the viewport, scissor rectangle, blend constant and stencil reference.</li>
+    </ul>
+  </description>
+</release>
 <release version="0.1.0" date="2026-12-15">
 </release>

@@ -10,9 +10,9 @@ authors = ["hypengw <hypengwip@gmail.com>"]
 [workspace.dependencies]
 rstd-std = "0.1.19"
 linoise = "0.1.0"
-wasmto = "0.1.0"
-wasmto-plugin = "0.1.0"
-wasmto-tools = "0.1.0"
+wasmto = "0.1.1"
+wasmto-plugin = "0.1.1"
+wasmto-tools = "0.1.1"
 
 [profile.base]
 exceptions = false
